@@ -1,0 +1,95 @@
+# AI Readiness Scan (prototype v0.1)
+
+A **read-only** check of a Microsoft 365 tenant before turning on AI
+assistants such as Copilot. It finds what an AI assistant would expose
+(overshared files, weak sign-ins, AI apps with data access) and writes a
+plain-English report a business owner can act on, plus a month-to-month
+"what changed" section.
+
+**What it never does:** change anything in the tenant. The Graph client
+has only GET methods (a test enforces this). The access token stays in
+memory and is never written to disk.
+
+## Try it without a tenant
+
+```powershell
+.venv\Scripts\python.exe -m aiready demo
+```
+
+This writes `reports\demo-report.html` from made-up data in `examples\`.
+
+To run the **real scanner end to end** against a fake company:
+
+```powershell
+.venv\Scripts\python.exe -m aiready mock
+```
+
+The fake company lives in `aiready\mock.py`. It imitates Graph paging,
+throttling, missing permissions and a missing licence. The tests in
+`tests\test_mock_tenant.py` check that the scan finds exactly the problems
+that were planted.
+
+## Scan a test tenant
+
+**Use only a tenant you own, or one you have written permission to scan.**
+
+1. **Register the app** in Entra ID: App registrations > New registration.
+   - Single tenant.
+   - Under Authentication, set "Allow public client flows" to **Yes**.
+2. **Add delegated Microsoft Graph permissions,** then click "Grant admin
+   consent":
+   - `Policy.Read.All`, `RoleManagement.Read.Directory`, `User.Read.All`,
+     `AuditLog.Read.All`, `Directory.Read.All`, `Reports.Read.All`
+   - `Sites.Read.All`, `Files.Read.All`, `SharePointTenantSettings.Read.All`,
+     `InformationProtectionPolicy.Read`
+3. **Sign in with a Global Reader account** (a read-only admin role) when
+   prompted. Run:
+
+```powershell
+.venv\Scripts\python.exe -m aiready scan --tenant yourtenant.onmicrosoft.com --client-id <application id>
+```
+
+Output goes to `snapshots\`: a dated JSON snapshot and an HTML report. Run it
+again next month and the report shows what's new and what's fixed.
+
+**If a check lacks a permission or licence,** the report says "Couldn't
+check" instead of failing. For example, guest sign-in activity needs
+Entra ID P1.
+
+## What it checks (v0.1)
+
+| Area | Checks |
+|---|---|
+| Identity | MFA enforced for all users, MFA registration, legacy sign-in blocked, global admin count, stale guests |
+| Sharing | Tenant "Anyone" setting, Anyone links, company-wide links, items shared with "Everyone" groups |
+| Data protection | Sensitivity labels published |
+| AI apps | User consent setting, AI apps with delegated access, other apps with broad file or mail access |
+
+## Known limits
+
+- **Sharing scan:** it reads up to `--max-sites` sites and `--max-items`
+  items per library. Large tenants are only partly scanned, and the report
+  says so.
+- **Site-level "Everyone except external users":** this membership isn't
+  read yet, only item-level grants. Use SharePoint's data access governance
+  reports for site level.
+- **AI apps:** detection is by name keywords, and only delegated grants are
+  covered. Application-permission grants and AI websites used in a browser
+  aren't seen (the latter needs Defender for Cloud Apps).
+- **Real tenants:** the prototype has been tested only against fake Graph
+  responses, not a live tenant yet.
+
+## Data handling
+
+Snapshots contain user names and file names, never file contents. Treat
+them as confidential, and delete them after delivering the report.
+`snapshots/` and `reports/` are git-ignored.
+
+The report lowers risk. It isn't a security certification or a compliance
+audit.
+
+## Tests
+
+```powershell
+.venv\Scripts\python.exe -m pytest
+```

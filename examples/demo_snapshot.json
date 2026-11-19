@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "collected_at": "2026-11-18T15:00:00+00:00",
+  "tenant": {"id": "00000000-0000-0000-0000-000000000001", "name": "Example Law Partners (made-up demo data)"},
+  "identity": {
+    "security_defaults": false,
+    "ca_policies": [
+      {"name": "Require MFA - admins", "state": "enabled", "all_users": false, "requires_mfa": true, "blocks_legacy": false},
+      {"name": "Require MFA - all users", "state": "enabledForReportingButNotEnforced", "all_users": true, "requires_mfa": true, "blocks_legacy": false}
+    ],
+    "global_admins": ["admin@example.com", "it.vendor@example.com", "managing.partner@example.com", "office.manager@example.com", "old.it@example.com"],
+    "mfa": {"users": 18, "registered": 14, "not_registered": ["paralegal2@example.com", "reception@example.com", "scanner@example.com", "summer.intern@example.com"]},
+    "guests": {"total": 9, "stale": ["courier_firm.com#EXT#@example.com", "expert.witness_mail.com#EXT#@example.com", "old.accountant_cpa.com#EXT#@example.com"], "activity_unknown": 0},
+    "user_consent": "allowed"
+  },
+  "sharing": {
+    "tenant": {"sharing_capability": "externalUserAndGuestSharing", "resharing_by_external_users": true, "domain_restriction": "none"},
+    "links": {
+      "anonymous": [
+        {"site": "Clients", "drive": "Documents", "item": "Smith v Jones - settlement.pdf", "url": ""},
+        {"site": "Clients", "drive": "Documents", "item": "Intake forms", "url": ""}
+      ],
+      "organization": [
+        {"site": "Firm Admin", "drive": "Documents", "item": "Partner compensation 2026.xlsx", "url": ""},
+        {"site": "Firm Admin", "drive": "Documents", "item": "Office lease.pdf", "url": ""},
+        {"site": "Marketing", "drive": "Documents", "item": "Brochure.docx", "url": ""}
+      ],
+      "everyone": [
+        {"site": "HR", "drive": "Documents", "item": "Salaries and reviews", "url": ""}
+      ],
+      "sites_scanned": 12, "drives_scanned": 15, "items_checked": 840, "truncated": false, "errors": 0
+    }
+  },
+  "labels": {"count": 0, "names": []},
+  "apps": {
+    "ai_apps": [
+      {"name": "Otter.ai", "publisher": "Otter.ai", "scopes": ["Calendars.Read", "User.Read"], "tenant_wide": false, "users": 3, "broad_scopes": []},
+      {"name": "AI Meeting Notes Pro", "publisher": "", "scopes": ["Files.Read.All", "Mail.Read", "User.Read"], "tenant_wide": false, "users": 1, "broad_scopes": ["Files.Read.All", "Mail.Read"]}
+    ],
+    "broad_data_apps": [
+      {"name": "PDF Signer Plus", "publisher": "", "scopes": ["Files.ReadWrite.All", "User.Read"], "tenant_wide": true, "users": 0, "broad_scopes": ["Files.ReadWrite.All"]}
+    ]
+  }
+}

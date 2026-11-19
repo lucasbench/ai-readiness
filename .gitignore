@@ -1,0 +1,8 @@
+# Scan output contains real tenant names, users and file paths: never commit it.
+snapshots/
+reports/
+*.html
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc

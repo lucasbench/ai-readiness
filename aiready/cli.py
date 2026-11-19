@@ -1,0 +1,128 @@
+"""
+AI Readiness Scan: read-only check of a Microsoft 365 tenant before AI assistants.
+
+    python -m aiready scan   --tenant contoso.onmicrosoft.com --client-id <app id>
+    python -m aiready report snapshots\\2026-11-18.json
+    python -m aiready demo
+"""
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from . import rules
+from .diff import compare
+from .report import render
+
+HERE = Path(__file__).resolve().parents[1]
+DEMO = HERE / "examples" / "demo_snapshot.json"
+DEMO_PREVIOUS = HERE / "examples" / "demo_snapshot_previous.json"
+
+
+def load(path):
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def build_report(snapshot, out_path, previous=None):
+    findings = rules.evaluate(snapshot)
+    changes = None
+    if previous is not None:
+        changes = compare(rules.evaluate(previous), findings,
+                          (previous.get("collected_at") or "")[:10])
+    Path(out_path).parent.mkdir(parents=True, exist_ok=True)
+    Path(out_path).write_text(render(snapshot, findings, changes), encoding="utf-8")
+    points, grade = rules.score(findings)
+    return findings, points, grade
+
+
+def device_code_token(tenant, client_id, scopes):
+    import msal
+    app = msal.PublicClientApplication(client_id,
+                                       authority=f"https://login.microsoftonline.com/{tenant}")
+    flow = app.initiate_device_flow(scopes=[f"https://graph.microsoft.com/{s}" for s in scopes])
+    if "user_code" not in flow:
+        raise SystemExit(f"Sign-in could not start: {flow.get('error_description', flow)}")
+    print(flow["message"], flush=True)
+    result = app.acquire_token_by_device_flow(flow)
+    if "access_token" not in result:
+        raise SystemExit(f"Sign-in failed: {result.get('error_description', result)}")
+    return result["access_token"]          # kept in memory only, never written
+
+
+def cmd_scan(args):
+    from .collect import SCOPES, collect
+    from .graph import Graph
+    token = device_code_token(args.tenant, args.client_id, SCOPES)
+    snapshot = collect(Graph(token), max_sites=args.max_sites, max_items=args.max_items)
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    stem = snapshot["collected_at"][:10]
+    previous = sorted(out.glob("*.json"))
+    snap_path = out / f"{stem}.json"
+    snap_path.write_text(json.dumps(snapshot, indent=2), encoding="utf-8")
+    prev = load(previous[-1]) if previous and previous[-1] != snap_path else None
+    _, points, grade = build_report(snapshot, out / f"{stem}-report.html", prev)
+    print(f"Snapshot: {snap_path}\nReport:   {out / (stem + '-report.html')}\nScore {points}/100 ({grade})")
+
+
+def cmd_report(args):
+    snapshot = load(args.snapshot)
+    previous = load(args.previous) if args.previous else None
+    out = args.out or str(Path(args.snapshot).with_suffix("")) + "-report.html"
+    _, points, grade = build_report(snapshot, out, previous)
+    print(f"Report: {out}\nScore {points}/100 ({grade})")
+
+
+def cmd_demo(args):
+    out = Path(args.out) / "demo-report.html"
+    findings, points, grade = build_report(load(DEMO), out, load(DEMO_PREVIOUS))
+    print(f"Demo report: {out}\nScore {points}/100 ({grade}), {len(findings)} findings")
+
+
+def cmd_mock(args):
+    """Run the real scanner end to end against a fake company (no tenant, no network)."""
+    from .collect import collect
+    from .graph import Graph
+    from .mock import NOW, MockSession, MockTenant
+    tenant = MockTenant(seed=args.seed, users=args.users, sites=args.sites)
+    snapshot = collect(Graph("mock-token", session=MockSession(tenant)), now=NOW)
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "mock-snapshot.json").write_text(json.dumps(snapshot, indent=2), encoding="utf-8")
+    findings, points, grade = build_report(snapshot, out / "mock-report.html")
+    print(f"Mock report: {out / 'mock-report.html'}\nScore {points}/100 ({grade}), "
+          f"{len(findings)} findings, {len(tenant.calls)} Graph calls")
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(prog="aiready", description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("scan", help="scan a tenant (read-only) and write snapshot + report")
+    s.add_argument("--tenant", required=True, help="tenant domain or id")
+    s.add_argument("--client-id", required=True, help="app registration id (public client)")
+    s.add_argument("--out", default="snapshots")
+    s.add_argument("--max-sites", type=int, default=200)
+    s.add_argument("--max-items", type=int, default=5000, help="per document library")
+    s.set_defaults(func=cmd_scan)
+    r = sub.add_parser("report", help="re-render a report from a saved snapshot")
+    r.add_argument("snapshot")
+    r.add_argument("--previous", help="older snapshot, to show what changed")
+    r.add_argument("--out")
+    r.set_defaults(func=cmd_report)
+    d = sub.add_parser("demo", help="render a sample report from made-up data")
+    d.add_argument("--out", default="reports")
+    d.set_defaults(func=cmd_demo)
+    m = sub.add_parser("mock", help="scan a fake company end to end (no tenant needed)")
+    m.add_argument("--out", default="reports")
+    m.add_argument("--seed", type=int, default=7)
+    m.add_argument("--users", type=int, default=40)
+    m.add_argument("--sites", type=int, default=10)
+    m.set_defaults(func=cmd_mock)
+    args = p.parse_args(argv)
+    args.func(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

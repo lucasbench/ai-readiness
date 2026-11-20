@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Readiness Scan</title>
+<meta name="description" content="See what Microsoft 365 Copilot can see before your staff do. A read-only scan with a plain-English report for small firms.">
+<!-- TODO before going live: replace every hello@yourdomain.com and set your business name in the footer. -->
+<style>
+:root{
+  --bg:#f6f7f9;--surface:#ffffff;--ink:#14181f;--muted:#5b6472;--line:#e3e6eb;
+  --brand:#0f5c4d;--brand-ink:#ffffff;--brand-soft:#e6f2ef;
+  --high:#b42318;--high-soft:#fdecea;--medium:#b54708;--medium-soft:#fdf1e6;--ok:#067647;
+  --radius:14px;--shadow:0 1px 2px rgba(16,24,40,.05),0 8px 24px rgba(16,24,40,.06);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1216;--surface:#171b21;--ink:#e9ecf1;--muted:#9aa3b2;--line:#2a3039;
+    --brand:#3fb59b;--brand-ink:#08130f;--brand-soft:#15302a;
+    --high:#f97066;--high-soft:#3a1714;--medium:#fdb022;--medium-soft:#3a2a10;--ok:#47cd89;
+    --shadow:none}
+}
+:root[data-theme="dark"]{
+  --bg:#0f1216;--surface:#171b21;--ink:#e9ecf1;--muted:#9aa3b2;--line:#2a3039;
+  --brand:#3fb59b;--brand-ink:#08130f;--brand-soft:#15302a;
+  --high:#f97066;--high-soft:#3a1714;--medium:#fdb022;--medium-soft:#3a2a10;--ok:#47cd89;--shadow:none}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--brand)}
+.wrap{max-width:1080px;margin:0 auto;padding:0 16px}
+header.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);
+  backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.nav{display:flex;align-items:center;justify-content:space-between;height:60px;gap:12px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;color:var(--ink);text-decoration:none}
+.logo svg{flex:none}
+.nav nav{display:flex;gap:20px;align-items:center}
+.nav nav a{color:var(--muted);text-decoration:none;font-size:15px}
+.nav nav a:hover{color:var(--ink)}
+.nav nav a.btn,.nav nav a.btn:hover{color:var(--brand-ink)}
+.btn{display:inline-block;background:var(--brand);color:var(--brand-ink);padding:12px 20px;border-radius:10px;
+  font-weight:600;text-decoration:none;border:1px solid var(--brand)}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.small{padding:8px 14px;font-size:14px}
+@media (max-width:720px){.nav nav a:not(.btn){display:none}}
+
+.hero{padding-top:72px;padding-bottom:56px;display:grid;grid-template-columns:1.1fr .9fr;gap:48px;align-items:center}
+.hero>*{min-width:0}
+@media (max-width:900px){.hero{grid-template-columns:1fr;padding-top:48px;padding-bottom:32px;gap:32px}}
+.eyebrow{display:inline-block;font-size:13px;font-weight:600;color:var(--brand);background:var(--brand-soft);
+  padding:4px 10px;border-radius:999px;margin-bottom:16px}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.1;margin:0 0 18px;letter-spacing:-.02em}
+.lead{font-size:19px;color:var(--muted);margin:0 0 28px;max-width:34em}
+.ctas{display:flex;gap:12px;flex-wrap:wrap}
+.fine{font-size:14px;color:var(--muted);margin-top:14px}
+
+/* report preview card */
+.preview{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px}
+.preview .head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:14px}
+.preview .head b{font-size:15px}.preview .head span{font-size:12px;color:var(--muted)}
+.scorebox{display:flex;align-items:center;gap:18px;padding:14px;border:1px solid var(--line);border-radius:12px;margin-bottom:14px}
+.grade{font-size:44px;font-weight:800;line-height:1;width:56px;text-align:center;color:var(--high)}
+.scorebox .n{display:flex;gap:16px;font-size:13px;color:var(--muted)}
+.scorebox .n b{display:block;font-size:20px;color:var(--ink)}
+.item{border-left:3px solid var(--high);background:var(--high-soft);border-radius:8px;padding:10px 12px;margin-top:8px}
+.item.m{border-left-color:var(--medium);background:var(--medium-soft)}
+.item small{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--high)}
+.item.m small{color:var(--medium)}
+.item div{font-size:14px;font-weight:600}
+
+section{padding:64px 0}
+section.alt{background:var(--surface);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+h2{font-size:clamp(26px,3.4vw,34px);line-height:1.2;margin:0 0 12px;letter-spacing:-.01em}
+.sub{color:var(--muted);margin:0 0 32px;max-width:40em;font-size:17px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+@media (max-width:860px){.grid3{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:22px}
+section.alt .card{background:var(--bg)}
+.card h3{margin:10px 0 6px;font-size:18px}
+.card p{margin:0;color:var(--muted);font-size:15px}
+.icon{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand)}
+.quote{margin-top:28px;padding:18px 20px;border-left:4px solid var(--brand);background:var(--brand-soft);border-radius:8px;font-size:15px}
+
+.steps{counter-reset:s;display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+@media (max-width:860px){.steps{grid-template-columns:1fr}}
+.step{position:relative;padding:22px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+.step::before{counter-increment:s;content:counter(s);display:grid;place-items:center;width:32px;height:32px;
+  border-radius:50%;background:var(--brand);color:var(--brand-ink);font-weight:700;margin-bottom:10px}
+.step h3{margin:0 0 6px;font-size:18px}.step p{margin:0;color:var(--muted);font-size:15px}
+
+.trust{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media (max-width:760px){.trust{grid-template-columns:1fr}}
+.trust ul{margin:10px 0 0;padding:0;list-style:none}
+.trust li{padding:8px 0 8px 30px;position:relative;border-top:1px solid var(--line);font-size:15px}
+.trust li:first-child{border-top:0}
+.trust li::before{position:absolute;left:4px;top:8px;font-weight:700}
+.trust .yes li::before{content:"\2713";color:var(--ok)}
+.trust .no li::before{content:"\2715";color:var(--high)}
+
+.prices{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;align-items:stretch}
+@media (max-width:860px){.prices{grid-template-columns:1fr}}
+.price{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:24px}
+.price.featured{border:2px solid var(--brand);box-shadow:var(--shadow)}
+.price .tag{font-size:12px;font-weight:700;color:var(--brand);text-transform:uppercase;letter-spacing:.05em;min-height:18px}
+.price h3{margin:6px 0 4px;font-size:20px}
+.amount{font-size:36px;font-weight:800;letter-spacing:-.02em}.amount span{font-size:15px;font-weight:500;color:var(--muted)}
+.price ul{padding-left:18px;color:var(--muted);font-size:15px;flex:1}
+.price .btn{text-align:center}
+
+.who{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+.who span{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 14px;font-size:15px}
+
+details.faq{border-top:1px solid var(--line);padding:16px 0}
+details.faq:last-of-type{border-bottom:1px solid var(--line)}
+details.faq summary{cursor:pointer;font-weight:600;font-size:17px;list-style:none;display:flex;justify-content:space-between;gap:12px}
+details.faq summary::after{content:"+";color:var(--muted);font-weight:400}
+details.faq[open] summary::after{content:"\2212"}
+details.faq p{color:var(--muted);margin:10px 0 0}
+
+.final{text-align:center}
+.final .sub{margin-left:auto;margin-right:auto}
+footer{padding:32px 0 48px;color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
+footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+
+<header class="top"><div class="wrap nav">
+  <a class="logo" href="#">
+    <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="8" fill="var(--brand)"/><path d="M14 6l7 3v5c0 4.2-2.9 7.3-7 8.5C9.9 21.3 7 18.2 7 14V9l7-3z" fill="none" stroke="var(--brand-ink)" stroke-width="2" stroke-linejoin="round"/><path d="M10.8 14.2l2.3 2.3 4.2-4.6" fill="none" stroke="var(--brand-ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    AI Readiness Scan
+  </a>
+  <nav>
+    <a href="#how">How it works</a>
+    <a href="#privacy">Privacy</a>
+    <a href="#pricing">Pricing</a>
+    <a class="btn small" href="mailto:hello@yourdomain.com?subject=Free%20AI%20readiness%20scan">Free scan</a>
+  </nav>
+</div></header>
+
+<main>
+<div class="wrap hero">
+  <div>
+    <span class="eyebrow">For small firms on Microsoft 365</span>
+    <h1>See what Copilot can see, before your staff do.</h1>
+    <p class="lead">AI assistants answer using every file a person can open. A read-only scan finds the
+      overshared salary sheets, client folders and risky AI apps, and tells you exactly how to fix them, in plain English.</p>
+    <div class="ctas">
+      <a class="btn" href="mailto:hello@yourdomain.com?subject=Free%20AI%20readiness%20scan">Get a free scan</a>
+      <a class="btn ghost" href="sample-report.pdf">See a sample report</a>
+    </div>
+    <p class="fine">Read-only. Nothing in your system is changed. Results in about 30 minutes.</p>
+  </div>
+
+  <div class="preview" aria-label="Example report">
+    <div class="head"><b>AI Readiness Report</b><span>Example law firm &middot; sample data</span></div>
+    <div class="scorebox">
+      <div class="grade">F</div>
+      <div><div style="font-size:13px;color:var(--muted)">Readiness score</div>
+        <div style="font-weight:700;font-size:18px">15 / 100</div>
+        <div class="n"><div><b style="color:var(--high)">6</b>High</div><div><b style="color:var(--medium)">7</b>Medium</div></div></div>
+    </div>
+    <div class="item"><small>High &middot; Sharing</small><div>Salary folder open to everyone in the firm</div></div>
+    <div class="item"><small>High &middot; Sharing</small><div>Settlement PDF shared with "Anyone with the link"</div></div>
+    <div class="item"><small>High &middot; AI apps</small><div>AI note-taker can read staff mail and files</div></div>
+    <div class="item m"><small>Medium &middot; Identity</small><div>3 old guest accounts still have access</div></div>
+  </div>
+</div>
+
+<section class="alt" id="problem"><div class="wrap">
+  <h2>AI doesn't create the leak. It finds it.</h2>
+  <p class="sub">Most firms have years of loose sharing nobody noticed. With an AI assistant, anyone can ask
+    "summarize the partner pay file" and get an answer, if the permissions allow it.</p>
+  <div class="grid3">
+    <div class="card"><div class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7a2 2 0 012-2h4l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2z"/></svg></div>
+      <h3>Overshared files</h3><p>"Anyone" links, folders open to the whole company, and ex-staff or guests who never lost access.</p></div>
+    <div class="card"><div class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9z"/></svg></div>
+      <h3>AI apps nobody approved</h3><p>Note-takers and AI tools that staff connected with one click, now able to read mail and files.</p></div>
+    <div class="card"><div class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></div>
+      <h3>Weak sign-ins</h3><p>Accounts without MFA and too many admins. One stolen password then exposes everything that person can see.</p></div>
+  </div>
+  <p class="quote">In a 2026 survey of 193 managed IT providers, <b>47%</b> reported an AI or Copilot data exposure
+    or near miss at a client in the past year, and only <b>3%</b> said all their clients were ready for Copilot.
+    <a href="https://itbrief.co.uk/story/microsoft-365-readiness-gaps-worry-msps-as-ai-demand-grows" rel="noopener">Source</a></p>
+</div></section>
+
+<section id="how"><div class="wrap">
+  <h2>How it works</h2>
+  <p class="sub">No software to install and no passwords shared.</p>
+  <div class="steps">
+    <div class="step"><h3>Approve read-only access</h3><p>Your Microsoft 365 admin approves a read-only connection on Microsoft's own sign-in screen. You can remove it at any time.</p></div>
+    <div class="step"><h3>We scan</h3><p>Sign-in security, file sharing, sensitivity labels and connected apps, usually in under 30 minutes.</p></div>
+    <div class="step"><h3>You get a clear report</h3><p>A score, the problems ranked by risk, and step-by-step fixes your IT person can follow, plus a walkthrough call.</p></div>
+  </div>
+</div></section>
+
+<section class="alt" id="privacy"><div class="wrap">
+  <h2>What we look at, and what we never touch</h2>
+  <p class="sub">The scan reads settings and permissions, the same view an auditor would ask for.</p>
+  <div class="trust">
+    <div class="card yes"><b>We read</b><ul>
+      <li>Who can open which sites, folders and files</li>
+      <li>Sharing links and guest accounts</li>
+      <li>Sign-in and MFA settings, admin roles</li>
+      <li>Which apps have access to company data</li>
+      <li>File and folder <i>names</i></li></ul></div>
+    <div class="card no"><b>We never</b><ul>
+      <li>Open or copy file contents</li>
+      <li>Read email, chats or calendars</li>
+      <li>Change any setting or permission</li>
+      <li>Keep scan data longer than needed: it's deleted after your report, or when you stop monitoring</li>
+      <li>Share your results with anyone</li></ul></div>
+  </div>
+</div></section>
+
+<section id="pricing"><div class="wrap">
+  <h2>Pricing</h2>
+  <p class="sub">Founding-customer pricing for the first 20 firms.</p>
+  <div class="prices">
+    <div class="price"><div class="tag">&nbsp;</div><h3>Free scan</h3><div class="amount">$0</div>
+      <ul><li>Readiness score</li><li>Your top 3 risks</li><li>15-minute call</li></ul>
+      <a class="btn ghost" href="mailto:hello@yourdomain.com?subject=Free%20AI%20readiness%20scan">Book a free scan</a></div>
+    <div class="price featured"><div class="tag">Most popular</div><h3>Full report</h3><div class="amount">$299 <span>one-time</span></div>
+      <ul><li>Every finding, ranked by risk</li><li>Step-by-step fixes</li><li>PDF report for your records</li><li>45-minute walkthrough</li></ul>
+      <a class="btn" href="mailto:hello@yourdomain.com?subject=AI%20readiness%20full%20report">Get the full report</a></div>
+    <div class="price"><div class="tag">&nbsp;</div><h3>Monthly monitoring</h3><div class="amount">$49 <span>/ month</span></div>
+      <ul><li>Re-scan every month</li><li>"What changed" report</li><li>Alert when a new high risk appears</li><li>Cancel any time</li></ul>
+      <a class="btn ghost" href="mailto:hello@yourdomain.com?subject=AI%20readiness%20monitoring">Start monitoring</a></div>
+  </div>
+</div></section>
+
+<section class="alt"><div class="wrap">
+  <h2>Built for small firms that hold sensitive data</h2>
+  <p class="sub">5 to 150 people, on Microsoft 365, thinking about Copilot or already using AI tools.</p>
+  <div class="who"><span>Law firms</span><span>Accounting &amp; tax</span><span>Dental &amp; medical practices</span>
+    <span>Insurance agencies</span><span>Architecture &amp; engineering</span><span>Nonprofits</span></div>
+</div></section>
+
+<section id="faq"><div class="wrap" style="max-width:780px">
+  <h2>Questions</h2>
+  <details class="faq"><summary>Do I need Copilot to use this?</summary>
+    <p>No. The scan is most useful <i>before</i> you turn Copilot on, and it also covers AI tools your staff may already use.</p></details>
+  <details class="faq"><summary>Will the scan change anything or slow us down?</summary>
+    <p>No. It only reads settings and permissions, and nothing is changed. Your team keeps working normally.</p></details>
+  <details class="faq"><summary>Who fixes the problems?</summary>
+    <p>Your IT person or provider can follow the step-by-step fixes. If you don't have one, we can point you to help.</p></details>
+  <details class="faq"><summary>Is this a security certification?</summary>
+    <p>No. It's a practical risk review that lowers the chance of AI exposing the wrong data. It isn't a compliance audit.</p></details>
+  <details class="faq"><summary>Are you Microsoft?</summary>
+    <p>No. We are an independent service and are not affiliated with or endorsed by Microsoft.</p></details>
+</div></section>
+
+<section class="alt final"><div class="wrap">
+  <h2>Find out what your AI can see.</h2>
+  <p class="sub">Free, read-only, about 30 minutes. You keep the results either way.</p>
+  <a class="btn" href="mailto:hello@yourdomain.com?subject=Free%20AI%20readiness%20scan">Get a free scan</a>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <span>&copy; 2026 AI Readiness Scan</span>
+  <span>Microsoft 365 and Copilot are trademarks of Microsoft Corporation. Not affiliated with Microsoft.</span>
+</div></footer>
+</body>
+</html>

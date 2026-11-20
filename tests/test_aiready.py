@@ -138,6 +138,19 @@ def test_diff_shows_new_and_fixed():
     assert any("Smith v Jones" in t for t in ch["new"])
     assert any("Bank statements" in t for t in ch["resolved"])
     assert any("temp.admin" in t for t in ch["resolved"])
+    # Otter.ai went from 2 to 3 users: same app, not a new or fixed problem
+    assert not any("Otter" in t for t in ch["new"] + ch["resolved"])
+    assert "AI app with data access: AI Meeting Notes Pro" in ch["new"]
+    assert "User without MFA: summer.intern@example.com" in ch["new"]
+
+
+def test_pdf_command_writes_a_pdf(tmp_path):
+    from aiready.cli import BROWSERS
+    if not any(Path(b).exists() for b in BROWSERS):
+        pytest.skip("no Edge/Chrome on this machine")
+    main(["pdf", "--out", str(tmp_path / "r.pdf")])
+    data = (tmp_path / "r.pdf").read_bytes()
+    assert data.startswith(b"%PDF") and len(data) > 10_000
 
 
 def test_report_escapes_tenant_data():

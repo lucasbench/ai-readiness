@@ -2,14 +2,18 @@
 
 
 def _keys(findings):
-    """One key per finding + evidence line, so '3 Anyone links' -> '4' shows the new one."""
+    """
+    Findings that list things (users, apps, files) are tracked per thing by its
+    stable name, so 'Otter.ai went from 2 to 3 users' is not reported as a new
+    problem. Other findings are tracked as a whole by their id.
+    """
     out = {}
     for f in findings:
         if f.severity == "info":
             continue
-        if f.evidence:
-            for e in f.evidence:
-                out[(f.id, str(e))] = f"{f.title}: {e}"
+        if f.items:
+            for item in f.items:
+                out[(f.id, item)] = f"{f.item_label}: {item}"
         else:
             out[(f.id, "")] = f.title
     return out

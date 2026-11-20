@@ -18,9 +18,18 @@ class Finding:
     why: str
     fix: list
     evidence: list = field(default_factory=list)
+    items: list = field(default_factory=list)   # stable names (user, app, file) for month-to-month diffs
+    item_label: str = ""                         # what one item is, e.g. "User without MFA"
 
     def to_dict(self):
         return asdict(self)
+
+
+# Findings that list individual things; the monthly diff tracks each thing by name.
+ITEM_LABELS = {"ID-02": "User without MFA", "ID-04": "Global admin", "ID-06": "Stale guest",
+               "SH-02": "Shared with Anyone", "SH-03": "Company-wide link",
+               "SH-04": "Shared with Everyone", "APP-02": "AI app with data access",
+               "APP-03": "App with broad data access"}
 
 
 def _err(section):
@@ -210,19 +219,20 @@ def app_findings(apps):
             "often without the business ever approving them.",
             ["Decide which AI tools are approved, and write it in an AI use policy.",
              "Revoke access for unapproved apps in Entra ID > Enterprise apps."],
-            [_app(a) for a in apps["ai_apps"]]))
+            [_app(a) for a in apps["ai_apps"]], [a["name"] for a in apps["ai_apps"]]))
     if apps["broad_data_apps"]:
         out.append(Finding(
             "APP-03", "medium", "AI apps",
             f"{len(apps['broad_data_apps'])} other third-party apps can read all files or mail",
             "Broad permissions like Files.Read.All let an app read far more than one user's data.",
             ["Check each app is still used and needs that permission; remove the rest."],
-            [_app(a) for a in apps["broad_data_apps"]]))
+            [_app(a) for a in apps["broad_data_apps"]], [a["name"] for a in apps["broad_data_apps"]]))
     return out
 
 
 def _app(a):
-    who = "whole tenant" if a["tenant_wide"] else f"{a['users']} user(s)"
+    n = a["users"]
+    who = "whole tenant" if a["tenant_wide"] else f"{n} user" + ("" if n == 1 else "s")
     scopes = ", ".join(a["broad_scopes"] or a["scopes"][:5]) or "basic sign-in"
     return f"{a['name']} ({who}): {scopes}"
 
@@ -232,6 +242,10 @@ def evaluate(snapshot):
                 + sharing_findings(snapshot.get("sharing", {}))
                 + label_findings(snapshot.get("labels", {}))
                 + app_findings(snapshot.get("apps", {})))
+    for f in findings:
+        if f.id in ITEM_LABELS:
+            f.item_label = ITEM_LABELS[f.id]
+            f.items = f.items or [str(e) for e in f.evidence]
     return sorted(findings, key=lambda f: (SEVERITY_ORDER[f.severity], f.area, f.id))
 
 

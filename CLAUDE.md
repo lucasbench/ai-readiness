@@ -1,0 +1,102 @@
+# AI Readiness Scan: rules for Claude
+
+**Goal:** a read-only Microsoft 365 scan that shows a small business what AI
+assistants such as Copilot could expose: overshared files, weak sign-ins and
+AI apps with data access. It writes a plain-English report and a monthly
+"what changed" comparison. The aim is a sellable product: a free scan, a paid
+report, and paid monthly monitoring.
+
+This project is separate from the user's Sentinel trading-research project.
+Don't mix the two.
+
+## Current state (2026-11-20)
+- **Prototype v0.1 works:**
+  - Collectors in `aiready/collect.py` (Graph, GET only).
+  - Rules and score in `aiready/rules.py`.
+  - HTML/PDF report in `aiready/report.py`.
+  - Monthly diff in `aiready/diff.py`.
+  - CLI in `aiready/cli.py`.
+- **Testing so far:**
+  - Only against fake data: `examples/` demo snapshots, and a mock company
+    in `aiready/mock.py` that simulates paging, throttling, 403s and a
+    missing licence.
+  - It has **not** run against a real tenant yet.
+- **Sales assets:**
+  - Sales page: `site/index.html`.
+  - Sample PDF: `site/sample-report.pdf` (made-up data).
+  - Neither is hosted anywhere yet.
+- **Planning doc:** the "AI Hardening for Small Businesses" Claude doc at
+  https://claude.ai/artifact/FUgEkauXnTZVRU6fMZBd8H (niche research,
+  checklist, automation scope, cautions).
+- **GitHub:** private repo `lucasbench/ai-readiness`, branch `main`.
+
+## Commands (Windows, project venv)
+```powershell
+.venv\Scripts\python.exe -m pytest                 # tests
+.venv\Scripts\python.exe -m aiready mock           # real scanner vs fake company -> reports\mock-report.html
+.venv\Scripts\python.exe -m aiready demo           # demo report with "what changed"
+.venv\Scripts\python.exe -m aiready pdf            # PDF via headless Edge/Chrome
+.venv\Scripts\python.exe -m aiready scan --tenant <domain> --client-id <app id>   # real tenant, device-code sign-in
+```
+**New machine setup:**
+```powershell
+python -m venv .venv; .venv\Scripts\python.exe -m pip install msal requests pytest
+```
+
+## Hard rules
+1. **Read-only, always.** The scanner never writes to a tenant: no POST,
+   PATCH, PUT or DELETE. A test enforces this. Any future "fix" feature must
+   need explicit per-change human approval, and must be discussed first.
+2. **Authorized tenants only.** Scan only a tenant the user owns, or one
+   whose owner has given written permission. Never the user's employer's
+   tenant or its clients' tenants.
+3. **Employer conflict.** The user works as a systems engineer at an MSP that
+   sells AI advisory and security services.
+   - Never use the employer's materials, documents, client knowledge or
+     branding.
+   - Don't target the employer's market (investment firms). The target is
+     small law, accounting and dental/medical offices.
+   - Before any public launch or outreach, remind the user to finish
+     checking their employment agreement (non-compete, IP assignment,
+     non-solicitation, outside-work policy).
+   - Don't name the employer in committed files.
+4. **No real data in git.** `snapshots/` and `reports/` hold real names and
+   paths and are git-ignored. Never commit them. Stage explicit paths only,
+   never `git add -A` or `git add .`.
+5. **Secrets:** access tokens stay in memory only. Any future certificate or
+   secret goes in Windows Credential Manager (`keyring`) or a key vault,
+   never in files.
+6. **Git:** show the diff and ask before committing or pushing. No
+   destructive git.
+7. **Honest claims.**
+   - The report "lowers risk". It is never a certification or compliance
+     audit.
+   - The site says "Not affiliated with Microsoft".
+   - Prices on the site are the user's guesses to test, not market data.
+
+## Open items
+- [ ] User checks their employment agreement, ideally with an employment lawyer.
+- [ ] Validate demand: ask 3–5 small MSPs or office managers whether they'd pay.
+- [ ] Site placeholders: replace `hello@yourdomain.com` and set a business name.
+- [ ] First real scan, on a test tenant the user owns (Business Premium trial
+      under a personal email; the free developer sandbox is hard to qualify for).
+- [ ] Next build, the "connector":
+  - multi-tenant Entra app with an admin-consent link;
+  - app-only scanning with a certificate;
+  - scheduled monthly scans;
+  - storage with delete-on-disconnect;
+  - email delivery and alerts on new High findings;
+  - Microsoft publisher verification (needs a registered business).
+- **Known scanner limits:** see README "Known limits". Site-level
+  "Everyone except external users", application-permission grants and AI
+  website discovery aren't covered yet.
+
+## Talking to the user
+The user lets Claude do the work but wants to stay oriented. After each piece
+of work, say plainly:
+- what changed;
+- which file does it;
+- what is only local, and what is pushed or live.
+
+Never imply something has been tested on a real tenant, or sold, when it
+hasn't.

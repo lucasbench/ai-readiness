@@ -31,23 +31,32 @@ border-radius:10px;padding:16px 18px;margin:12px 0}
 details{margin-top:8px}summary{cursor:pointer;color:var(--muted)}
 details li{word-break:break-word}.ok{color:var(--ok);font-weight:600}
 footer{margin-top:40px;font-size:13px;color:var(--muted)}
+.ev{margin:8px 0 0;font-size:13px;color:var(--muted)}
+@media print{:root{--bg:#fff;--card:#fff;--ink:#111;--muted:#555;--line:#ddd;
+--high:#b42318;--medium:#b54708;--low:#475467;--ok:#067647}
+main{max-width:none;padding:0}.f{break-inside:avoid}h2{break-after:avoid}
+@page{margin:16mm 14mm}}
 """
 
 
-def _finding_html(f):
+def _finding_html(f, printable=False):
     ev = ""
     if f.evidence:
-        shown = "".join(f"<li>{escape(str(e))}</li>" for e in f.evidence[:MAX_EVIDENCE])
-        more = len(f.evidence) - MAX_EVIDENCE
+        limit = 6 if printable else MAX_EVIDENCE
+        shown = "".join(f"<li>{escape(str(e))}</li>" for e in f.evidence[:limit])
+        more = len(f.evidence) - limit
         extra = f"<li class='muted'>+{more} more in the snapshot file</li>" if more > 0 else ""
-        ev = f"<details><summary>Details ({len(f.evidence)})</summary><ul>{shown}{extra}</ul></details>"
+        if printable:      # a PDF can't expand <details>, so show the list directly
+            ev = f"<div class='ev'><b>Details ({len(f.evidence)})</b><ul>{shown}{extra}</ul></div>"
+        else:
+            ev = f"<details><summary>Details ({len(f.evidence)})</summary><ul>{shown}{extra}</ul></details>"
     steps = "".join(f"<li>{escape(s)}</li>" for s in f.fix)
     return (f"<section class='f {f.severity}'><span class='tag'>{LABEL[f.severity]} &middot; "
             f"{escape(f.area)}</span><h3>{escape(f.title)}</h3><p>{escape(f.why)}</p>"
             f"<b>How to fix</b><ol>{steps}</ol>{ev}</section>")
 
 
-def render(snapshot, findings, changes=None):
+def render(snapshot, findings, changes=None, printable=False):
     points, grade = score(findings)
     counts = Counter(f.severity for f in findings)
     tenant = snapshot.get("tenant") or {}
@@ -63,9 +72,10 @@ def render(snapshot, findings, changes=None):
         change_html = (f"<h2>Since the last scan ({escape(changes['previous_date'])})</h2>"
                        f"<p><b>New problems</b></p><ul>{new}</ul><p><b>Fixed</b></p><ul>{fixed}</ul>")
 
-    body = "".join(_finding_html(f) for f in problems) or \
+    body = "".join(_finding_html(f, printable) for f in problems) or \
         "<p class='ok'>No problems found in the areas checked.</p>"
-    note_html = ("<h2>Notes on this scan</h2>" + "".join(_finding_html(f) for f in notes)) if notes else ""
+    note_html = ("<h2>Notes on this scan</h2>"
+                 + "".join(_finding_html(f, printable) for f in notes)) if notes else ""
 
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">

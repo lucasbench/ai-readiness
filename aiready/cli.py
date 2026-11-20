@@ -80,6 +80,59 @@ def cmd_demo(args):
     print(f"Demo report: {out}\nScore {points}/100 ({grade}), {len(findings)} findings")
 
 
+BROWSERS = [r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+            r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+            r"C:\Program Files\Google\Chrome\Application\chrome.exe"]
+
+
+def html_to_pdf(html_path, pdf_path):
+    """Print an HTML file to PDF with headless Edge/Chrome (already on most Windows PCs)."""
+    import subprocess
+    browser = next((b for b in BROWSERS if Path(b).exists()), None)
+    if not browser:
+        raise SystemExit("No Edge or Chrome found; open the HTML and use Print > Save as PDF.")
+    import shutil
+    import tempfile
+    pdf_path = Path(pdf_path).resolve()
+    pdf_path.parent.mkdir(parents=True, exist_ok=True)
+    profile = tempfile.mkdtemp(prefix="aiready-pdf-")   # own profile: don't hand off to an open browser
+    try:
+        subprocess.run([browser, "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
+                        "--no-first-run", f"--user-data-dir={profile}",
+                        f"--print-to-pdf={pdf_path}", Path(html_path).resolve().as_uri()],
+                       check=True, capture_output=True, timeout=120)
+        # The launcher can exit before its child process finishes writing: wait for
+        # the file to appear and stop growing.
+        import time
+        last = -1
+        for _ in range(60):
+            size = pdf_path.stat().st_size if pdf_path.exists() else -1
+            if size > 0 and size == last:
+                break
+            last = size
+            time.sleep(0.5)
+    finally:
+        shutil.rmtree(profile, ignore_errors=True)
+    if not pdf_path.exists():
+        raise SystemExit("PDF was not created.")
+    return pdf_path
+
+
+def cmd_pdf(args):
+    snapshot = load(args.snapshot or DEMO)
+    previous = load(args.previous) if args.previous else (load(DEMO_PREVIOUS) if not args.snapshot else None)
+    findings = rules.evaluate(snapshot)
+    changes = compare(rules.evaluate(previous), findings,
+                      (previous.get("collected_at") or "")[:10]) if previous else None
+    out = Path(args.out)
+    html_path = out.with_suffix(".print.html")
+    html_path.parent.mkdir(parents=True, exist_ok=True)
+    html_path.write_text(render(snapshot, findings, changes, printable=True), encoding="utf-8")
+    pdf = html_to_pdf(html_path, out)
+    html_path.unlink()
+    print(f"PDF: {pdf}")
+
+
 def cmd_mock(args):
     """Run the real scanner end to end against a fake company (no tenant, no network)."""
     from .collect import collect
@@ -114,6 +167,11 @@ def main(argv=None):
     d = sub.add_parser("demo", help="render a sample report from made-up data")
     d.add_argument("--out", default="reports")
     d.set_defaults(func=cmd_demo)
+    pd = sub.add_parser("pdf", help="write a PDF report (default: the demo data)")
+    pd.add_argument("snapshot", nargs="?", help="snapshot JSON; omit for the demo")
+    pd.add_argument("--previous", help="older snapshot, to show what changed")
+    pd.add_argument("--out", default="reports/report.pdf")
+    pd.set_defaults(func=cmd_pdf)
     m = sub.add_parser("mock", help="scan a fake company end to end (no tenant needed)")
     m.add_argument("--out", default="reports")
     m.add_argument("--seed", type=int, default=7)

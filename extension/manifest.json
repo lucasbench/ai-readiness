@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "AI Guard (Prototype)",
+  "version": "0.3.0",
+  "description": "Warns before you paste personal data into an AI chat, and checks passwords and emails against known breaches.",
+  "permissions": [],
+  "action": {
+    "default_title": "AI Guard",
+    "default_popup": "popup.html"
+  },
+  "host_permissions": [
+    "https://chatgpt.com/*",
+    "https://claude.ai/*",
+    "https://gemini.google.com/*",
+    "https://api.pwnedpasswords.com/*",
+    "https://haveibeenpwned.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://claude.ai/*",
+        "https://gemini.google.com/*"
+      ],
+      "js": ["detector.js", "content.js"],
+      "css": ["banner.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}

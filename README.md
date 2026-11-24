@@ -88,8 +88,25 @@ them as confidential, and delete them after delivering the report.
 The report lowers risk. It isn't a security certification or a compliance
 audit.
 
+## Browser extension: AI Guard (`extension/`)
+
+The scan covers the company side: what an AI assistant can reach in
+Microsoft 365. AI Guard covers the people side: what staff paste or type
+into AI chats.
+
+It's a Chrome extension (Manifest V3, prototype v0.3.0). It pauses a message
+to ChatGPT, Claude or Gemini that contains an API key, card number, SSN,
+password or prompt-injection phrase. The user picks "Edit message" or
+"Send anyway". All checks run in the browser; nothing is sent to a server.
+See `extension/README.md` for the rules, install steps and limits.
+
+It has been tested only on a local imitation chat page, not the live
+sites. Microsoft Copilot's chat sites aren't covered yet.
+
 ## Tests
 
 ```powershell
-.venv\Scripts\python.exe -m pytest
+.venv\Scripts\python.exe -m pytest        # scanner
+node extension\test\detector.test.js      # AI Guard detection rules
+node extension\test\breach.test.js        # AI Guard breach-check helpers
 ```

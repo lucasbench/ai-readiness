@@ -1,0 +1,89 @@
+{
+  "schema": 1,
+  "tool": "Check-MyPC",
+  "version": "0.2",
+  "collected_at": "2026-11-18T14:00:00Z",
+  "device": "Partner laptop",
+  "ran_as_admin": true,
+  "names_hidden": true,
+  "note": "MADE-UP DEMO DATA",
+  "rows": [
+    {
+      "area": "System",
+      "check": "Windows version",
+      "found": "Microsoft Windows 11 Pro (build 26100)",
+      "status": "INFO",
+      "why": ""
+    },
+    {
+      "area": "Antivirus",
+      "check": "Microsoft Defender",
+      "found": "Real-time protection on; signatures 1 day(s) old",
+      "status": "OK",
+      "why": ""
+    },
+    {
+      "area": "Firewall",
+      "check": "Profile: Private",
+      "found": "Enabled: True; default inbound: Block",
+      "status": "OK",
+      "why": ""
+    },
+    {
+      "area": "Firewall",
+      "check": "Profile: Public",
+      "found": "Enabled: True; default inbound: Block",
+      "status": "OK",
+      "why": ""
+    },
+    {
+      "area": "File sharing",
+      "check": "SMB version 1",
+      "found": "Off",
+      "status": "OK",
+      "why": ""
+    },
+    {
+      "area": "Accounts",
+      "check": "User Account Control",
+      "found": "On",
+      "status": "OK",
+      "why": ""
+    },
+    {
+      "area": "AI on this PC",
+      "check": "Copilot in Windows policy",
+      "found": "Not managed by policy",
+      "status": "INFO",
+      "why": ""
+    },
+    {
+      "area": "Accounts",
+      "check": "Automatic sign-in",
+      "found": "Automatic sign-in: on; a password is stored in the registry: yes",
+      "status": "CHECK",
+      "why": ""
+    },
+    {
+      "area": "Disk",
+      "check": "Disk encryption (BitLocker)",
+      "found": "C:: Off",
+      "status": "CHECK",
+      "why": ""
+    },
+    {
+      "area": "AI on this PC",
+      "check": "AI app: Claude",
+      "found": "Installed",
+      "status": "INFO",
+      "why": ""
+    },
+    {
+      "area": "AI on this PC",
+      "check": "AI app: Otter",
+      "found": "Installed",
+      "status": "INFO",
+      "why": ""
+    }
+  ]
+}

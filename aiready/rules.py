@@ -13,7 +13,7 @@ PENALTY = {"high": 15, "medium": 7, "low": 2, "info": 0}
 class Finding:
     id: str
     severity: str          # high | medium | low | info
-    area: str              # Identity | Sharing | Data protection | AI apps
+    area: str              # Identity | Sharing | Data protection | AI apps | Devices
     title: str
     why: str
     fix: list
@@ -238,10 +238,14 @@ def _app(a):
 
 
 def evaluate(snapshot):
-    findings = (identity_findings(snapshot.get("identity", {}))
-                + sharing_findings(snapshot.get("sharing", {}))
-                + label_findings(snapshot.get("labels", {}))
-                + app_findings(snapshot.get("apps", {})))
+    from .devices import device_findings
+    # A devices-only report (no tenant scanned) skips the Microsoft 365 sections.
+    m365 = [(k, fn) for k, fn in (("identity", identity_findings), ("sharing", sharing_findings),
+                                  ("labels", label_findings), ("apps", app_findings))]
+    if not any(k in snapshot for k, _ in m365):
+        m365 = []
+    findings = [f for k, fn in m365 for f in fn(snapshot.get(k, {}))]
+    findings += device_findings(snapshot.get("devices") or [])
     for f in findings:
         if f.id in ITEM_LABELS:
             f.item_label = ITEM_LABELS[f.id]

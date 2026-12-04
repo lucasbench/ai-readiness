@@ -38,6 +38,17 @@ Don't mix the two.
   - Tested only on a local imitation chat page, not the live sites.
     Copilot hosts (copilot.microsoft.com, copilot.com, m365.cloud.microsoft)
     were added without inspecting the signed-in chat page.
+- **Check-MyPC device check (added 2026-12-04, branch `feat/device-check`):** `device/`.
+  - `device/Check-MyPC.ps1`: read-only, offline PowerShell check of one Windows PC,
+    including AI on the PC (Recall, Copilot policy, AI desktop apps). `-Json` writes
+    results for the report; the PC is named `PC-<hash of install id>` unless `-Label`.
+  - Advice and severities live in `aiready/devices.py` (area "Devices", ids DEV-xx,
+    AI-01 Recall, AI-02 AI desktop apps). `aiready devices <json...>` makes a PCs-only
+    report; `aiready report ... --devices <json...>` merges them into a tenant report.
+  - Tests: `tests/test_devices.py` (script stays read-only/offline; loader treats
+    files as untrusted; findings and diff). Tested on one Windows 11 Home PC.
+  - A first version lives in the claude-agent-factory repo (`checker/`) as a demo;
+    this copy is the product version.
 - **Planning doc:** the "AI Hardening for Small Businesses" Claude doc at
   https://claude.ai/artifact/FUgEkauXnTZVRU6fMZBd8H (niche research,
   checklist, automation scope, cautions).
@@ -62,7 +73,9 @@ python -m venv .venv; .venv\Scripts\python.exe -m pip install msal requests pyte
    need explicit per-change human approval, and must be discussed first.
 2. **Authorized tenants only.** Scan only a tenant the user owns, or one
    whose owner has given written permission. Never the user's employer's
-   tenant or its clients' tenants.
+   tenant or its clients' tenants. The same goes for Check-MyPC: only PCs
+   the user owns or has written permission to check. It stays read-only and
+   offline (`tests/test_devices.py` enforces this).
 3. **Employer conflict.** The user works as a systems engineer at an MSP that
    sells AI advisory and security services.
    - Never use the employer's materials, documents, client knowledge or
@@ -73,8 +86,8 @@ python -m venv .venv; .venv\Scripts\python.exe -m pip install msal requests pyte
      checking their employment agreement (non-compete, IP assignment,
      non-solicitation, outside-work policy).
    - Don't name the employer in committed files.
-4. **No real data in git.** `snapshots/` and `reports/` hold real names and
-   paths and are git-ignored. Never commit them. Stage explicit paths only,
+4. **No real data in git.** `snapshots/`, `reports/` and `pcs/` (PC check
+   results) hold real names and paths and are git-ignored. Never commit them. Stage explicit paths only,
    never `git add -A` or `git add .`.
 5. **Secrets:** access tokens stay in memory only. Any future certificate or
    secret goes in Windows Credential Manager (`keyring`) or a key vault,

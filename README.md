@@ -104,10 +104,27 @@ It has been tested only on a local imitation chat page, not the live
 sites. Copilot's send button label is a guess (its chat needs a sign-in to
 inspect); a generic form fallback and the Enter-key check cover it meanwhile.
 
+## PC check: Check-MyPC (`device/`)
+
+The third side: each Windows PC. `device/Check-MyPC.ps1` is a read-only,
+offline PowerShell script. It checks updates, antivirus, firewall, exposed
+ports, remote access, file sharing, accounts and disk encryption. It also
+checks AI on the PC: Windows Recall, the Copilot in Windows policy, and the AI
+desktop apps installed. With `-Json` it writes results the report can use:
+
+```powershell
+.venv\Scripts\python.exe -m aiready devices pcs\*.json                          # PCs only, no tenant
+.venv\Scripts\python.exe -m aiready report snapshots\<date>.json --devices pcs\*.json   # tenant + PCs
+```
+
+PC findings join the same score and monthly "what changed" list. The demo
+report includes three made-up PCs (`examples\devices\`). See
+`device/README.md`.
+
 ## Tests
 
 ```powershell
-.venv\Scripts\python.exe -m pytest        # scanner
+.venv\Scripts\python.exe -m pytest        # scanner, PC check guards and device rules
 node extension\test\detector.test.js      # AI Guard detection rules
 node extension\test\breach.test.js        # AI Guard breach-check helpers
 ```

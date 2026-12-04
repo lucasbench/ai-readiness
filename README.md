@@ -104,6 +104,26 @@ It has been tested only on a local imitation chat page, not the live
 sites. Copilot's send button label is a guess (its chat needs a sign-in to
 inspect); a generic form fallback and the Enter-key check cover it meanwhile.
 
+## One command: `aiready run`
+
+```powershell
+.venv\Scripts\python.exe -m aiready run
+```
+
+It checks this PC with Check-MyPC, scans Microsoft 365 if a tenant is set,
+and builds one report from the tenant scan and every PC result in `pcs\`
+from the last 60 days. It compares with the last run of the same kind and
+writes `reports\latest.html` plus `reports\latest-summary.md` (the findings as
+text, for the agent). To include a tenant, create `aiready.local.json`
+(git-ignored):
+
+```json
+{"tenant": "yourtenant.onmicrosoft.com", "client_id": "<application id>", "label": "Office PC"}
+```
+
+The Agent Factory Console's **Run full check** button runs this command.
+Asking the agent for fixes is a separate, opt-in button there.
+
 ## PC check: Check-MyPC (`device/`)
 
 The third side: each Windows PC. `device/Check-MyPC.ps1` is a read-only,

@@ -9,3 +9,13 @@ __pycache__/
 pcs/
 pc-check-*.json
 pc-check-*.md
+aiready.local.json
+
+# Keys, certificates and local settings: never commit.
+.env
+.env.*
+*.pem
+*.pfx
+*.key
+*.local.json
+.claude/settings.local.json

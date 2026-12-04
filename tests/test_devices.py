@@ -114,7 +114,7 @@ def test_report_escapes_device_text():
     snap = {"devices": [d]}
     html = render(snap, rules.evaluate(snap))
     assert "<script>x" not in html and "<img src=x>" not in html
-    assert "1 Windows PCs" in html and "PCs in this report" in html
+    assert "1 Windows PC" in html and "PCs in this report" in html
 
 
 def test_devices_command_and_demo(tmp_path):

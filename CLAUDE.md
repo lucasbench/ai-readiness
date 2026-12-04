@@ -55,6 +55,12 @@ Don't mix the two.
   `<title>` tooltips, no script, so it prints to PDF. Severity uses the status
   colours (critical/serious/warning), always with a legend. `site/sample-report.pdf`
   predates it; regenerate with `aiready pdf --out site/sample-report.pdf`.
+- **One command (added 2026-12-04):** `aiready run` (`aiready/run.py`) = PC check +
+  tenant scan if `aiready.local.json` (git-ignored) sets tenant/client_id + report
+  (`reports/latest.html`, `reports/latest-summary.md`). Snapshots go to `snapshots/`,
+  PC results to `pcs/`; a run compares only with the last run of the same kind.
+  The Agent Factory Console's "Run full check" button calls it; sending the summary
+  to the agent is a separate opt-in button with a confirmation.
 - **Planning doc:** the "AI Hardening for Small Businesses" Claude doc at
   https://claude.ai/artifact/FUgEkauXnTZVRU6fMZBd8H (niche research,
   checklist, automation scope, cautions).

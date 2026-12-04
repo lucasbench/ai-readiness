@@ -49,6 +49,12 @@ Don't mix the two.
     files as untrusted; findings and diff). Tested on one Windows 11 Home PC.
   - A first version lives in the claude-agent-factory repo (`checker/`) as a demo;
     this copy is the product version.
+- **Report dashboard (added 2026-12-04):** `aiready/dashboard.py` draws the tiles at
+  the top of the report (score meter and change since last scan, problems by
+  severity, new vs fixed, problems by area, items per PC). Plain inline SVG with
+  `<title>` tooltips, no script, so it prints to PDF. Severity uses the status
+  colours (critical/serious/warning), always with a legend. `site/sample-report.pdf`
+  predates it; regenerate with `aiready pdf --out site/sample-report.pdf`.
 - **Planning doc:** the "AI Hardening for Small Businesses" Claude doc at
   https://claude.ai/artifact/FUgEkauXnTZVRU6fMZBd8H (niche research,
   checklist, automation scope, cautions).

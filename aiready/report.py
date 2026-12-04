@@ -3,6 +3,7 @@
 from collections import Counter
 from html import escape
 
+from .dashboard import CSS as DASH_CSS, VARS_DARK, VARS_LIGHT, render_dashboard
 from .rules import score
 
 MAX_EVIDENCE = 12
@@ -10,9 +11,9 @@ LABEL = {"high": "High", "medium": "Medium", "low": "Low", "info": "Note"}
 
 CSS = """
 :root{--bg:#f7f7f5;--card:#fff;--ink:#1d1d1b;--muted:#6b6b66;--line:#e4e3de;
---high:#b42318;--medium:#b54708;--low:#475467;--info:#475467;--ok:#067647}
+--high:#b42318;--medium:#b54708;--low:#475467;--info:#475467;--ok:#067647;""" + VARS_LIGHT + """}
 @media (prefers-color-scheme:dark){:root{--bg:#161615;--card:#20201e;--ink:#ecebe6;
---muted:#a3a29b;--line:#34332f;--high:#f97066;--medium:#fdb022;--low:#98a2b3;--info:#98a2b3;--ok:#47cd89}}
+--muted:#a3a29b;--line:#34332f;--high:#f97066;--medium:#fdb022;--low:#98a2b3;--info:#98a2b3;--ok:#47cd89;""" + VARS_DARK + """}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);
 font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
 main{max-width:860px;margin:0 auto;padding:32px 16px 64px}
@@ -35,8 +36,8 @@ footer{margin-top:40px;font-size:13px;color:var(--muted)}
 .pcs{border-collapse:collapse;font-size:14px}.pcs td,.pcs th{border-bottom:1px solid var(--line);
 padding:4px 16px 4px 0;text-align:left}
 @media print{:root{--bg:#fff;--card:#fff;--ink:#111;--muted:#555;--line:#ddd;
---high:#b42318;--medium:#b54708;--low:#475467;--ok:#067647}
-main{max-width:none;padding:0}.f{break-inside:avoid}h2{break-after:avoid}
+--high:#b42318;--medium:#b54708;--low:#475467;--ok:#067647;--good-text:#006c10}
+main{max-width:none;padding:0}.f{break-inside:avoid}.tile{break-inside:avoid}h2{break-after:avoid}
 @page{margin:16mm 14mm}}
 """
 
@@ -104,15 +105,10 @@ def render(snapshot, findings, changes=None, printable=False):
 
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AI Readiness Report</title><style>{CSS}</style></head><body><main>
+<title>AI Readiness Report</title><style>{CSS}{DASH_CSS}</style></head><body><main>
 <h1>AI Readiness Report</h1>
 <div class="muted">{escape(name)} &middot; scanned {escape(when)}</div>
-<div class="top"><div class="grade">{grade}</div><div>
-<div class="muted">Readiness score</div><div style="font-size:22px;font-weight:600">{points} / 100</div>
-<div class="counts" style="margin-top:8px">
-<div><b style="color:var(--high)">{counts['high']}</b>High</div>
-<div><b style="color:var(--medium)">{counts['medium']}</b>Medium</div>
-<div><b>{counts['low']}</b>Low</div></div></div></div>
+{render_dashboard(findings, points, grade, devices, changes)}
 <p>{escape(intro)} Fix the High items first.</p>
 {change_html}
 <h2>What to fix</h2>{body}{note_html}

@@ -126,3 +126,29 @@ def test_devices_command_and_demo(tmp_path):
     main(["demo", "--out", str(tmp_path)])
     demo = (tmp_path / "demo-report.html").read_text(encoding="utf-8")
     assert "MFA is not required" in demo and "PCs in this report" in demo
+
+
+# --- dashboard tiles ---
+
+def test_dashboard_tiles_in_demo_report(tmp_path):
+    main(["demo", "--out", str(tmp_path)])
+    html = (tmp_path / "demo-report.html").read_text(encoding="utf-8")
+    for title in ("Readiness score", "Problems found", "Since the last scan", "Problems by area",
+                  "Items to review per PC (3 PCs)"):
+        assert title in html, title
+    assert "since 2026-10-18 (was" in html            # score change against last month
+    assert "<script" not in html                      # charts are plain SVG: work in the PDF too
+    assert html.count("<title>") > 10                 # every mark has a hover tooltip
+
+
+def test_dashboard_for_a_clean_pc():
+    from aiready.dashboard import render_dashboard
+    d = {"device": "PC-1", "collected_at": "2026-12-04", "rows": []}
+    html = render_dashboard([], 100, "A", [d])
+    assert "nothing to fix" in html and "Problems by area" not in html and "items to review" in html
+
+
+def test_score_delta_sign():
+    from aiready.dashboard import score_tile
+    assert "<b class='up'>+12</b>" in score_tile(70, "C", 58, "2026-11-01")
+    assert "<b class='down'>-3</b>" in score_tile(55, "C", 58)

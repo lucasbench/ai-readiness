@@ -32,8 +32,9 @@ def build_report(snapshot, out_path, previous=None):
     findings = rules.evaluate(snapshot)
     changes = None
     if previous is not None:
-        changes = compare(rules.evaluate(previous), findings,
-                          (previous.get("collected_at") or "")[:10])
+        old = rules.evaluate(previous)
+        changes = compare(old, findings, (previous.get("collected_at") or "")[:10])
+        changes["previous_score"] = rules.score(old)[0]
     Path(out_path).parent.mkdir(parents=True, exist_ok=True)
     Path(out_path).write_text(render(snapshot, findings, changes), encoding="utf-8")
     points, grade = rules.score(findings)
@@ -153,11 +154,18 @@ def html_to_pdf(html_path, pdf_path):
 
 
 def cmd_pdf(args):
-    snapshot = load(args.snapshot or DEMO)
-    previous = load(args.previous) if args.previous else (load(DEMO_PREVIOUS) if not args.snapshot else None)
+    if args.snapshot:
+        snapshot = add_devices(load(args.snapshot), args.devices)
+        previous = load(args.previous) if args.previous else None
+    else:                  # the demo, with its made-up PCs
+        snapshot = add_devices(load(DEMO), [str(DEMO_DEVICES / "*.json")])
+        previous = add_devices(load(DEMO_PREVIOUS), [str(HERE / "examples" / "devices_previous" / "*.json")])
     findings = rules.evaluate(snapshot)
-    changes = compare(rules.evaluate(previous), findings,
-                      (previous.get("collected_at") or "")[:10]) if previous else None
+    changes = None
+    if previous:
+        old = rules.evaluate(previous)
+        changes = compare(old, findings, (previous.get("collected_at") or "")[:10])
+        changes["previous_score"] = rules.score(old)[0]
     out = Path(args.out)
     html_path = out.with_suffix(".print.html")
     html_path.parent.mkdir(parents=True, exist_ok=True)
@@ -212,6 +220,7 @@ def main(argv=None):
     pd = sub.add_parser("pdf", help="write a PDF report (default: the demo data)")
     pd.add_argument("snapshot", nargs="?", help="snapshot JSON; omit for the demo")
     pd.add_argument("--previous", help="older snapshot, to show what changed")
+    pd.add_argument("--devices", nargs="+", help="Check-MyPC JSON files to include (globs allowed)")
     pd.add_argument("--out", default="reports/report.pdf")
     pd.set_defaults(func=cmd_pdf)
     m = sub.add_parser("mock", help="scan a fake company end to end (no tenant needed)")

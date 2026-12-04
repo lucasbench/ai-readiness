@@ -65,7 +65,7 @@ def render(snapshot, findings, changes=None, printable=False):
     tenant = snapshot.get("tenant") or {}
     devices = snapshot.get("devices") or []
     has_m365 = any(k in snapshot for k in ("identity", "sharing", "labels", "apps"))
-    name = tenant.get("name") or ("Microsoft 365 tenant" if has_m365 else f"{len(devices)} Windows PCs")
+    name = tenant.get("name") or ("Microsoft 365 tenant" if has_m365 else f"{len(devices)} Windows PC" + ("" if len(devices) == 1 else "s"))
     when = (snapshot.get("collected_at") or max((d["collected_at"] for d in devices), default=""))[:10]
     problems = [f for f in findings if f.severity != "info"]
     notes = [f for f in findings if f.severity == "info"]

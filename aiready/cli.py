@@ -3,6 +3,7 @@ AI Readiness Scan: read-only check of a Microsoft 365 tenant before AI assistant
 
     python -m aiready scan   --tenant contoso.onmicrosoft.com --client-id <app id>
     python -m aiready report snapshots\\2026-11-18.json
+    python -m aiready run                                (this PC + tenant if set -> reports/latest.html)
     python -m aiready demo
     python -m aiready devices pc-check-*.json            (PCs only, no tenant)
     python -m aiready report snapshots\2026-11-18.json --devices pc-check-*.json
@@ -105,6 +106,14 @@ def cmd_devices(args):
         Path(args.save).write_text(json.dumps(snapshot, indent=2), encoding="utf-8")
     findings, points, grade = build_report(snapshot, out, previous)
     print(f"Report: {out}\n{len(snapshot['devices'])} PCs, score {points}/100 ({grade}), {len(findings)} findings")
+
+
+def cmd_run(args):
+    from .run import load_config, run_all
+    cfg = load_config()
+    run_all(tenant=args.tenant or cfg.get("tenant"), client_id=args.client_id or cfg.get("client_id"),
+            label=args.label or cfg.get("label"), check_pc=not args.no_pc_check,
+            max_age_days=args.max_age_days)
 
 
 def cmd_demo(args):
@@ -214,6 +223,13 @@ def main(argv=None):
     v.add_argument("--save", help="also save the combined snapshot JSON here, for next month's diff")
     v.add_argument("--out", default="reports/devices-report.html")
     v.set_defaults(func=cmd_devices)
+    a = sub.add_parser("run", help="check this PC, scan the tenant if set, build reports/latest.html")
+    a.add_argument("--tenant", help="tenant domain (or set it in aiready.local.json)")
+    a.add_argument("--client-id", help="app registration id (or set it in aiready.local.json)")
+    a.add_argument("--label", help="name for this PC in the report, e.g. 'Front desk'")
+    a.add_argument("--no-pc-check", action="store_true", help="only rebuild the report from pcs/")
+    a.add_argument("--max-age-days", type=int, default=60, help="leave out PC results older than this")
+    a.set_defaults(func=cmd_run)
     d = sub.add_parser("demo", help="render a sample report from made-up data")
     d.add_argument("--out", default="reports")
     d.set_defaults(func=cmd_demo)

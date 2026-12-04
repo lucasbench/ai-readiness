@@ -21,8 +21,22 @@
     'button[data-testid="send-button"]', // ChatGPT
     'button[aria-label="Send message"]', // Claude, Gemini
     'button[aria-label="Send prompt"]',
-    'button[aria-label="Send"]'
+    'button[aria-label="Send"]',
+    'button[aria-label="Submit message"]' // Copilot (unverified: needs sign-in)
   ];
+
+  // Fallback for sites whose labels we don't know: a submit button in the same
+  // form as the chat input.
+  function formSubmitButton(composer) {
+    const form = composer && composer.closest && composer.closest("form");
+    return form ? form.querySelector('button[type="submit"]') : null;
+  }
+
+  function isSendButton(btn) {
+    if (!btn) return false;
+    if (btn.matches(SEND_BUTTON_SELECTORS.join(","))) return true;
+    return btn === formSubmitButton(findComposer());
+  }
 
   // ---------- composer helpers ----------
 
@@ -52,10 +66,24 @@
     return el.tagName === "TEXTAREA" ? el.value : el.innerText || "";
   }
 
+  // The send button closest to the chat input the user is in: search the
+  // composer's parent, then its parent, and so on. This avoids clicking the
+  // send button of a different chat box on the same page.
   function findSendButton() {
-    for (const sel of SEND_BUTTON_SELECTORS) {
-      const btn = document.querySelector(sel);
-      if (btn && !btn.disabled) return btn;
+    const composer = findComposer();
+    const wanted = SEND_BUTTON_SELECTORS.join(",") + ',button[type="submit"]';
+    let node = composer ? composer.parentElement : null;
+    while (node) {
+      const found = [...node.querySelectorAll(wanted)].filter((b) => !b.disabled && isSendButton(b));
+      if (found.length > 0) {
+        // Send buttons sit after the chat box, so prefer the first one that
+        // follows it; otherwise take the nearest one before it.
+        const after = found.find(
+          (b) => composer.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
+        );
+        return after || found[found.length - 1];
+      }
+      node = node.parentElement;
     }
     return null;
   }
@@ -216,8 +244,8 @@
     "click",
     (event) => {
       if (banner && banner.contains(event.target)) return;
-      const btn = event.target.closest && event.target.closest(SEND_BUTTON_SELECTORS.join(","));
-      if (!btn) return;
+      const btn = event.target.closest && event.target.closest("button");
+      if (!isSendButton(btn)) return;
       if (checkBeforeSend()) stop(event);
     },
     true

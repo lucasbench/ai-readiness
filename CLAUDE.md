@@ -26,8 +26,8 @@ Don't mix the two.
   - Sample PDF: `site/sample-report.pdf` (made-up data).
   - Neither is hosted anywhere yet.
 - **AI Guard browser extension (added 2026-11-24):** `extension/`.
-  - Chrome Manifest V3 prototype, v0.3.0. Pauses sends to ChatGPT, Claude
-    and Gemini that contain keys, cards, SSNs, passwords or injection
+  - Chrome Manifest V3 prototype, v0.3.1. Pauses sends to ChatGPT, Claude,
+    Gemini and Copilot that contain keys, cards, SSNs, passwords or injection
     phrases. Detection rules in `extension/detector.js`, send check in
     `extension/content.js`.
   - Runs entirely in the browser. Its only network calls are the popup's
@@ -36,7 +36,8 @@ Don't mix the two.
   - Tests: `node extension\test\detector.test.js` and
     `node extension\test\breach.test.js`.
   - Tested only on a local imitation chat page, not the live sites.
-    Microsoft Copilot chat hosts aren't added yet.
+    Copilot hosts (copilot.microsoft.com, copilot.com, m365.cloud.microsoft)
+    were added without inspecting the signed-in chat page.
 - **Planning doc:** the "AI Hardening for Small Businesses" Claude doc at
   https://claude.ai/artifact/FUgEkauXnTZVRU6fMZBd8H (niche research,
   checklist, automation scope, cautions).

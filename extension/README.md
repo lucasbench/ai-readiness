@@ -1,6 +1,6 @@
 # AI Guard (Prototype)
 
-A small Chrome extension that warns you before you paste personal data or suspicious instructions into an AI chat (ChatGPT, Claude, Gemini).
+A small Chrome extension that warns you before you paste personal data or suspicious instructions into an AI chat (ChatGPT, Claude, Gemini, Microsoft Copilot).
 
 It is a first working example, not a finished product.
 
@@ -34,7 +34,7 @@ Click the AI Guard toolbar icon to open the popup.
 ## What it does not do (yet)
 
 - It does not scan pages or documents you upload or visit.
-- The send check depends on each site's send button and chat box. If a site changes its layout, Enter is still checked, and "Send anyway" falls back to "Press Enter to send". Tested so far on a local imitation page only, not on the live ChatGPT, Claude or Gemini sites.
+- The send check depends on each site's send button and chat box. If a site changes its layout, Enter is still checked, and "Send anyway" falls back to "Press Enter to send". Tested so far on a local imitation page only, not on the live ChatGPT, Claude, Gemini or Copilot sites. Copilot's send button label is a guess; when a site's label is unknown, a submit button in the chat box's form is used instead.
 - It has no server, no account, and no analytics. Text checks run in your browser. The breach checks contact Pwned Passwords and HIBP only when you click.
 - Detection is pattern-based, so it will miss things and sometimes flag harmless text.
 
@@ -42,7 +42,7 @@ Click the AI Guard toolbar icon to open the popup.
 
 1. Open `chrome://extensions` and turn on **Developer mode**.
 2. Click **Load unpacked** and select this folder.
-3. Open ChatGPT, Claude, or Gemini and paste something like a fake card number to see the banner.
+3. Open ChatGPT, Claude, Gemini or Copilot and paste something like a fake card number to see the banner.
 
 ## Run the tests
 

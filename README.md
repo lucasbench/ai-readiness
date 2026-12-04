@@ -94,14 +94,15 @@ The scan covers the company side: what an AI assistant can reach in
 Microsoft 365. AI Guard covers the people side: what staff paste or type
 into AI chats.
 
-It's a Chrome extension (Manifest V3, prototype v0.3.0). It pauses a message
-to ChatGPT, Claude or Gemini that contains an API key, card number, SSN,
+It's a Chrome extension (Manifest V3, prototype v0.3.1). It pauses a message
+to ChatGPT, Claude, Gemini or Microsoft Copilot that contains an API key, card number, SSN,
 password or prompt-injection phrase. The user picks "Edit message" or
 "Send anyway". All checks run in the browser; nothing is sent to a server.
 See `extension/README.md` for the rules, install steps and limits.
 
 It has been tested only on a local imitation chat page, not the live
-sites. Microsoft Copilot's chat sites aren't covered yet.
+sites. Copilot's send button label is a guess (its chat needs a sign-in to
+inspect); a generic form fallback and the Enter-key check cover it meanwhile.
 
 ## Tests
 

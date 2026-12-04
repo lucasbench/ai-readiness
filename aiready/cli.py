@@ -4,6 +4,8 @@ AI Readiness Scan: read-only check of a Microsoft 365 tenant before AI assistant
     python -m aiready scan   --tenant contoso.onmicrosoft.com --client-id <app id>
     python -m aiready report snapshots\\2026-11-18.json
     python -m aiready demo
+    python -m aiready devices pc-check-*.json            (PCs only, no tenant)
+    python -m aiready report snapshots\2026-11-18.json --devices pc-check-*.json
 """
 
 import argparse
@@ -12,12 +14,14 @@ import sys
 from pathlib import Path
 
 from . import rules
+from .devices import load_devices
 from .diff import compare
 from .report import render
 
 HERE = Path(__file__).resolve().parents[1]
 DEMO = HERE / "examples" / "demo_snapshot.json"
 DEMO_PREVIOUS = HERE / "examples" / "demo_snapshot_previous.json"
+DEMO_DEVICES = HERE / "examples" / "devices"
 
 
 def load(path):
@@ -28,8 +32,9 @@ def build_report(snapshot, out_path, previous=None):
     findings = rules.evaluate(snapshot)
     changes = None
     if previous is not None:
-        changes = compare(rules.evaluate(previous), findings,
-                          (previous.get("collected_at") or "")[:10])
+        old = rules.evaluate(previous)
+        changes = compare(old, findings, (previous.get("collected_at") or "")[:10])
+        changes["previous_score"] = rules.score(old)[0]
     Path(out_path).parent.mkdir(parents=True, exist_ok=True)
     Path(out_path).write_text(render(snapshot, findings, changes), encoding="utf-8")
     points, grade = rules.score(findings)
@@ -66,17 +71,47 @@ def cmd_scan(args):
     print(f"Snapshot: {snap_path}\nReport:   {out / (stem + '-report.html')}\nScore {points}/100 ({grade})")
 
 
+def add_devices(snapshot, patterns):
+    """Put Check-MyPC results into a snapshot (kept in the saved snapshot, so the diff sees them)."""
+    if not patterns:
+        return snapshot
+    devices, skipped = load_devices(patterns)
+    for s in skipped:
+        print(f"Skipped (not a Check-MyPC JSON file): {s}")
+    if not devices:
+        raise SystemExit("No Check-MyPC JSON files found. Run Check-MyPC.ps1 with -Json on each PC first.")
+    snapshot["devices"] = devices
+    return snapshot
+
+
 def cmd_report(args):
-    snapshot = load(args.snapshot)
+    snapshot = add_devices(load(args.snapshot), args.devices)
     previous = load(args.previous) if args.previous else None
     out = args.out or str(Path(args.snapshot).with_suffix("")) + "-report.html"
     _, points, grade = build_report(snapshot, out, previous)
     print(f"Report: {out}\nScore {points}/100 ({grade})")
 
 
+def cmd_devices(args):
+    """A report from PC checks alone: the free tier, no tenant needed."""
+    from datetime import datetime, timezone
+    snapshot = add_devices({"schema": 1, "collected_at": datetime.now(timezone.utc).isoformat()}, args.files)
+    if args.name:
+        snapshot["tenant"] = {"name": args.name}
+    previous = load(args.previous) if args.previous else None
+    out = Path(args.out)
+    if args.save:
+        Path(args.save).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.save).write_text(json.dumps(snapshot, indent=2), encoding="utf-8")
+    findings, points, grade = build_report(snapshot, out, previous)
+    print(f"Report: {out}\n{len(snapshot['devices'])} PCs, score {points}/100 ({grade}), {len(findings)} findings")
+
+
 def cmd_demo(args):
     out = Path(args.out) / "demo-report.html"
-    findings, points, grade = build_report(load(DEMO), out, load(DEMO_PREVIOUS))
+    snapshot = add_devices(load(DEMO), [str(DEMO_DEVICES / "*.json")])
+    previous = add_devices(load(DEMO_PREVIOUS), [str(HERE / "examples" / "devices_previous" / "*.json")])
+    findings, points, grade = build_report(snapshot, out, previous)
     print(f"Demo report: {out}\nScore {points}/100 ({grade}), {len(findings)} findings")
 
 
@@ -119,11 +154,18 @@ def html_to_pdf(html_path, pdf_path):
 
 
 def cmd_pdf(args):
-    snapshot = load(args.snapshot or DEMO)
-    previous = load(args.previous) if args.previous else (load(DEMO_PREVIOUS) if not args.snapshot else None)
+    if args.snapshot:
+        snapshot = add_devices(load(args.snapshot), args.devices)
+        previous = load(args.previous) if args.previous else None
+    else:                  # the demo, with its made-up PCs
+        snapshot = add_devices(load(DEMO), [str(DEMO_DEVICES / "*.json")])
+        previous = add_devices(load(DEMO_PREVIOUS), [str(HERE / "examples" / "devices_previous" / "*.json")])
     findings = rules.evaluate(snapshot)
-    changes = compare(rules.evaluate(previous), findings,
-                      (previous.get("collected_at") or "")[:10]) if previous else None
+    changes = None
+    if previous:
+        old = rules.evaluate(previous)
+        changes = compare(old, findings, (previous.get("collected_at") or "")[:10])
+        changes["previous_score"] = rules.score(old)[0]
     out = Path(args.out)
     html_path = out.with_suffix(".print.html")
     html_path.parent.mkdir(parents=True, exist_ok=True)
@@ -163,13 +205,22 @@ def main(argv=None):
     r.add_argument("snapshot")
     r.add_argument("--previous", help="older snapshot, to show what changed")
     r.add_argument("--out")
+    r.add_argument("--devices", nargs="+", help="Check-MyPC JSON files to include (globs allowed)")
     r.set_defaults(func=cmd_report)
+    v = sub.add_parser("devices", help="report on Windows PCs from Check-MyPC JSON files (no tenant)")
+    v.add_argument("files", nargs="+", help="Check-MyPC JSON files (globs allowed)")
+    v.add_argument("--name", help="company name for the report title")
+    v.add_argument("--previous", help="snapshot saved last time with --save, to show what changed")
+    v.add_argument("--save", help="also save the combined snapshot JSON here, for next month's diff")
+    v.add_argument("--out", default="reports/devices-report.html")
+    v.set_defaults(func=cmd_devices)
     d = sub.add_parser("demo", help="render a sample report from made-up data")
     d.add_argument("--out", default="reports")
     d.set_defaults(func=cmd_demo)
     pd = sub.add_parser("pdf", help="write a PDF report (default: the demo data)")
     pd.add_argument("snapshot", nargs="?", help="snapshot JSON; omit for the demo")
     pd.add_argument("--previous", help="older snapshot, to show what changed")
+    pd.add_argument("--devices", nargs="+", help="Check-MyPC JSON files to include (globs allowed)")
     pd.add_argument("--out", default="reports/report.pdf")
     pd.set_defaults(func=cmd_pdf)
     m = sub.add_parser("mock", help="scan a fake company end to end (no tenant needed)")

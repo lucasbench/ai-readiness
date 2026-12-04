@@ -1,0 +1,72 @@
+.aiguard-banner {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  max-width: 320px;
+  z-index: 2147483647;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #fff7e6;
+  border: 1px solid #e0a100;
+  color: #3a2a00;
+  font: 13px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+}
+
+.aiguard-banner strong {
+  display: block;
+  margin-bottom: 6px;
+}
+
+.aiguard-banner ul {
+  margin: 0 0 6px 18px;
+  padding: 0;
+}
+
+.aiguard-banner p {
+  margin: 0 0 8px;
+}
+
+.aiguard-banner button {
+  font: inherit;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid #b38600;
+  background: #fff;
+  color: #3a2a00;
+  cursor: pointer;
+}
+
+/* Send paused: red accent so it reads as "stopped", not "FYI". */
+.aiguard-banner.aiguard-hold {
+  background: #fff1f0;
+  border-color: #d92d20;
+  color: #55160c;
+}
+
+.aiguard-banner .aiguard-buttons {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.aiguard-banner button.aiguard-primary {
+  background: #3a2a00;
+  border-color: #3a2a00;
+  color: #fff;
+}
+
+.aiguard-banner.aiguard-hold button {
+  border-color: #b42318;
+  color: #55160c;
+}
+
+.aiguard-banner.aiguard-hold button.aiguard-primary {
+  background: #b42318;
+  color: #fff;
+}
+
+.aiguard-banner button:focus-visible {
+  outline: 2px solid #1d4ed8;
+  outline-offset: 2px;
+}

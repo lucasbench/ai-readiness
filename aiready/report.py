@@ -3,6 +3,7 @@
 from collections import Counter
 from html import escape
 
+from .dashboard import CSS as DASH_CSS, VARS_DARK, VARS_LIGHT, render_dashboard
 from .rules import score
 
 MAX_EVIDENCE = 12
@@ -10,9 +11,9 @@ LABEL = {"high": "High", "medium": "Medium", "low": "Low", "info": "Note"}
 
 CSS = """
 :root{--bg:#f7f7f5;--card:#fff;--ink:#1d1d1b;--muted:#6b6b66;--line:#e4e3de;
---high:#b42318;--medium:#b54708;--low:#475467;--info:#475467;--ok:#067647}
+--high:#b42318;--medium:#b54708;--low:#475467;--info:#475467;--ok:#067647;""" + VARS_LIGHT + """}
 @media (prefers-color-scheme:dark){:root{--bg:#161615;--card:#20201e;--ink:#ecebe6;
---muted:#a3a29b;--line:#34332f;--high:#f97066;--medium:#fdb022;--low:#98a2b3;--info:#98a2b3;--ok:#47cd89}}
+--muted:#a3a29b;--line:#34332f;--high:#f97066;--medium:#fdb022;--low:#98a2b3;--info:#98a2b3;--ok:#47cd89;""" + VARS_DARK + """}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);
 font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
 main{max-width:860px;margin:0 auto;padding:32px 16px 64px}
@@ -32,9 +33,11 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--muted)}
 details li{word-break:break-word}.ok{color:var(--ok);font-weight:600}
 footer{margin-top:40px;font-size:13px;color:var(--muted)}
 .ev{margin:8px 0 0;font-size:13px;color:var(--muted)}
+.pcs{border-collapse:collapse;font-size:14px}.pcs td,.pcs th{border-bottom:1px solid var(--line);
+padding:4px 16px 4px 0;text-align:left}
 @media print{:root{--bg:#fff;--card:#fff;--ink:#111;--muted:#555;--line:#ddd;
---high:#b42318;--medium:#b54708;--low:#475467;--ok:#067647}
-main{max-width:none;padding:0}.f{break-inside:avoid}h2{break-after:avoid}
+--high:#b42318;--medium:#b54708;--low:#475467;--ok:#067647;--good-text:#006c10}
+main{max-width:none;padding:0}.f{break-inside:avoid}.tile{break-inside:avoid}h2{break-after:avoid}
 @page{margin:16mm 14mm}}
 """
 
@@ -60,10 +63,33 @@ def render(snapshot, findings, changes=None, printable=False):
     points, grade = score(findings)
     counts = Counter(f.severity for f in findings)
     tenant = snapshot.get("tenant") or {}
-    name = tenant.get("name") or "Microsoft 365 tenant"
-    when = (snapshot.get("collected_at") or "")[:10]
+    devices = snapshot.get("devices") or []
+    has_m365 = any(k in snapshot for k in ("identity", "sharing", "labels", "apps"))
+    name = tenant.get("name") or ("Microsoft 365 tenant" if has_m365 else f"{len(devices)} Windows PCs")
+    when = (snapshot.get("collected_at") or max((d["collected_at"] for d in devices), default=""))[:10]
     problems = [f for f in findings if f.severity != "info"]
     notes = [f for f in findings if f.severity == "info"]
+
+    intro = ("Before turning on AI assistants such as Microsoft 365 Copilot, check that people can only "
+             "open what they should. These assistants answer using everything a user has access to, so "
+             "existing oversharing becomes easy to find." if has_m365 else
+             "AI assistants and AI apps work with whatever is on a person's PC. A PC that is easy to "
+             "break into, or that saves everything on screen, puts all of it at risk.")
+    checked = ""
+    if has_m365:
+        checked += ("<li>Sign-in security: MFA, legacy sign-in, admin accounts, guests</li>"
+                    "<li>File sharing: Anyone links, company-wide links, items shared with Everyone groups</li>"
+                    "<li>Data protection: sensitivity labels</li>"
+                    "<li>Third-party and AI apps with access to company data</li>")
+    device_html = ""
+    if devices:
+        checked += ("<li>Windows PCs (Check-MyPC): updates, antivirus, firewall, exposed services, "
+                    "remote access, file sharing, accounts, disk encryption, Windows Recall and "
+                    "AI desktop apps</li>")
+        rows = "".join(f"<tr><td>{escape(d['device'])}</td><td>{escape(d['collected_at'][:10])}</td>"
+                       f"<td>{'yes' if d.get('ran_as_admin') else 'no'}</td></tr>" for d in devices)
+        device_html = ("<h2>PCs in this report</h2><table class='pcs'><tr><th>PC</th><th>Checked</th>"
+                       f"<th>As administrator</th></tr>{rows}</table>")
 
     change_html = ""
     if changes:
@@ -79,25 +105,15 @@ def render(snapshot, findings, changes=None, printable=False):
 
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AI Readiness Report</title><style>{CSS}</style></head><body><main>
+<title>AI Readiness Report</title><style>{CSS}{DASH_CSS}</style></head><body><main>
 <h1>AI Readiness Report</h1>
 <div class="muted">{escape(name)} &middot; scanned {escape(when)}</div>
-<div class="top"><div class="grade">{grade}</div><div>
-<div class="muted">Readiness score</div><div style="font-size:22px;font-weight:600">{points} / 100</div>
-<div class="counts" style="margin-top:8px">
-<div><b style="color:var(--high)">{counts['high']}</b>High</div>
-<div><b style="color:var(--medium)">{counts['medium']}</b>Medium</div>
-<div><b>{counts['low']}</b>Low</div></div></div></div>
-<p>Before turning on AI assistants such as Microsoft 365 Copilot, check that people can only
-open what they should. These assistants answer using everything a user has access to, so
-existing oversharing becomes easy to find. Fix the High items first.</p>
+{render_dashboard(findings, points, grade, devices, changes)}
+<p>{escape(intro)} Fix the High items first.</p>
 {change_html}
 <h2>What to fix</h2>{body}{note_html}
 <h2>What this scan checked</h2>
-<ul><li>Sign-in security: MFA, legacy sign-in, admin accounts, guests</li>
-<li>File sharing: Anyone links, company-wide links, items shared with Everyone groups</li>
-<li>Data protection: sensitivity labels</li>
-<li>Third-party and AI apps with access to company data</li></ul>
-<footer>Read-only scan; nothing in the tenant was changed. This report lowers risk; it is
+<ul>{checked}</ul>{device_html}
+<footer>Read-only scan; nothing in the tenant or on the PCs was changed. This report lowers risk; it is
 not a security certification or a compliance audit. Results reflect the scan date only.</footer>
 </main></body></html>"""

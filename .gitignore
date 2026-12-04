@@ -6,3 +6,6 @@ reports/
 __pycache__/
 .pytest_cache/
 *.pyc
+pcs/
+pc-check-*.json
+pc-check-*.md

@@ -1,0 +1,40 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>AI Guard</title>
+    <style>
+      body { width: 300px; margin: 0; padding: 12px; font: 13px/1.4 system-ui, sans-serif; color: #222; }
+      h1 { font-size: 15px; margin: 0 0 8px; }
+      h2 { font-size: 13px; margin: 14px 0 4px; }
+      input[type="text"], input[type="password"] { width: 100%; box-sizing: border-box; padding: 6px; margin-bottom: 6px; }
+      button { padding: 6px 10px; cursor: pointer; }
+      .note { color: #555; font-size: 12px; }
+      .ok { color: #1a7f37; }
+      .bad { color: #b42318; }
+      ul { margin: 4px 0 0 18px; padding: 0; }
+    </style>
+  </head>
+  <body>
+    <h1>AI Guard</h1>
+
+    <h2>Is my password in a known breach?</h2>
+    <input id="pw" type="password" placeholder="Enter a password" autocomplete="off" />
+    <button id="pwBtn">Check password</button>
+    <p class="note">Only the first 5 characters of a hash are sent. The password never leaves your browser.</p>
+    <p id="pwResult"></p>
+
+    <h2>Has my email appeared in a breach?</h2>
+    <input id="email" type="text" placeholder="you@example.com" />
+    <input id="apiKey" type="password" placeholder="Your HIBP API key" autocomplete="off" />
+    <label class="note">
+      <input id="consent" type="checkbox" /> I understand this sends my email address to Have I Been Pwned.
+    </label>
+    <p><button id="emailBtn">Check email</button></p>
+    <p class="note">Checks known breaches only. It does not search the dark web. The key and email are not saved.</p>
+    <div id="emailResult"></div>
+
+    <script src="breach.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

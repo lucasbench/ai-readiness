@@ -1,0 +1,10 @@
+# The container each task runs in, on Anthropic's infrastructure.
+# "limited" networking with no allowed hosts: no internet, no package installs.
+name: operations-sandbox
+config:
+  type: cloud
+  networking:
+    type: limited
+    allow_package_managers: false
+    allow_mcp_servers: false
+    allowed_hosts: []

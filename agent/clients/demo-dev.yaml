@@ -1,0 +1,10 @@
+# Client "demo-dev". Created 2026-12-03.
+# Anthropic workspace for this client: create it in the Console (Settings ->
+# Workspaces), set its spend limit there, then log in with the profile below:
+#   ant auth login --profile client-demo-dev --workspace-id <wrkspc_...>
+name: demo-dev
+profile: client-demo-dev
+# Hard cap for a single task, in US dollars (enforced by Anthropic per session).
+task_budget_usd: 5
+# Used only to print a link to each session in the Console.
+workspace_id: wrkspc_01LtpzGfKthsqcXHsvKrJxxd

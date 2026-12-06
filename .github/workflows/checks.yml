@@ -1,0 +1,28 @@
+# Offline checks only. Nothing here talks to Microsoft, Anthropic or any PC,
+# and no credential is used. Agents are applied into client workspaces from
+# your own terminal (agent/scripts/apply-client.ps1), never from CI.
+name: checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install "msal>=1.28" "requests>=2.31" "anthropic>=2.17" "pyyaml>=6" "pytest>=8"
+      - run: python -m pytest -q
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: node extension/test/detector.test.js
+      - run: node extension/test/breach.test.js

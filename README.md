@@ -1,4 +1,4 @@
-# AI Readiness Scan (prototype v0.1)
+# AI Readiness Scan (prototype)
 
 A **read-only** check of a Microsoft 365 tenant before turning on AI
 assistants such as Copilot. It finds what an AI assistant would expose
@@ -9,6 +9,18 @@ plain-English report a business owner can act on, plus a month-to-month
 **What it never does:** change anything in the tenant. The Graph client
 has only GET methods (a test enforces this). The access token stays in
 memory and is never written to disk.
+
+## Everything in this repo
+
+| Part | What it does | Folder |
+|---|---|---|
+| Scan | Read-only Microsoft 365 checks, scored report, monthly "what changed" | `aiready/` |
+| PC check | Read-only check of one Windows PC, including AI on the PC | `device/` |
+| One command | PC check + scan + report: `python -m aiready run` | `aiready/run.py` |
+| Agent | Reads the findings and proposes fixes; a person approves each one | `agent/` |
+| Console | The app with the buttons: run, read the report, approve fixes | `console/` |
+| AI Guard | Browser extension that pauses secrets pasted into AI chats | `extension/` |
+| Sales page | Draft site and a sample PDF (made-up data) | `site/` |
 
 ## Try it without a tenant
 
@@ -121,8 +133,42 @@ text, for the agent). To include a tenant, create `aiready.local.json`
 {"tenant": "yourtenant.onmicrosoft.com", "client_id": "<application id>", "label": "Office PC"}
 ```
 
-The Agent Factory Console's **Run full check** button runs this command.
-Asking the agent for fixes is a separate, opt-in button there.
+The console's **Run full check** button runs this command. Asking the agent
+for fixes is a separate, opt-in button there.
+
+## The agent: proposed fixes (`agent/`)
+
+An AI agent on Claude Managed Agents reads the report's findings (or any files
+you give it) and writes **proposals**: each fix with its evidence, its risk and
+how to undo it. It can't change anything. A person approves each proposal in
+the console, and a person makes the change.
+
+- Each client has its own Anthropic workspace, `ant` sign-in profile and spend
+  cap (`agent/clients/<name>.yaml`). No API key is stored anywhere in the repo.
+- The agent runs in an offline sandbox and sees only read-only copies of the
+  files it's given. Its output is saved to `agent/runs/` (git-ignored).
+- Every run is billed to that client's workspace; the demo runs cost about $0.15.
+
+```powershell
+cd agent
+..\.venv\Scripts\python.exe factory/run_task.py --client demo-dev --task "Review the firewall rules and propose fixes" --file samples\demo-dev\firewall-rules.csv
+```
+
+New client: `agent\scripts\new-client.ps1 -Name <name>`, create its workspace
+in the Claude Console, `ant auth login --profile client-<name>`, then
+`agent\scripts\apply-client.ps1 -Client <name>`.
+
+## The console (`console/`)
+
+`console/index.html` is the **AI Readiness Console**, a claude.ai artifact you
+can install as a desktop app. Point it at this folder once, then:
+
+- **Run full check**: runs `aiready run` and shows the report.
+- **Ask the agent for fixes** (optional): shows what will be sent to Anthropic
+  and what it may cost, then runs the agent on `reports\latest-summary.md`.
+- **Run a task**: any task and files, for any client.
+- **Review**: approve, reject or park each proposal, with a note. Only the
+  decision, the proposal's number and title, who and when are saved.
 
 ## PC check: Check-MyPC (`device/`)
 
@@ -144,7 +190,7 @@ report includes three made-up PCs (`examples\devices\`). See
 ## Tests
 
 ```powershell
-.venv\Scripts\python.exe -m pytest        # scanner, PC check guards and device rules
+.venv\Scripts\python.exe -m pytest        # scanner, PC check, run, agent definitions and runner
 node extension\test\detector.test.js      # AI Guard detection rules
 node extension\test\breach.test.js        # AI Guard breach-check helpers
 ```

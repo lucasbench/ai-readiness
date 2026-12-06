@@ -6,7 +6,8 @@ requires-python = ">=3.10"
 dependencies = ["msal>=1.28", "requests>=2.31"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+agent = ["anthropic>=2.17", "pyyaml>=6"]      # agent/factory/run_task.py
+dev = ["pytest>=8", "anthropic>=2.17", "pyyaml>=6"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

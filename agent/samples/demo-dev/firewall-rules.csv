@@ -1,0 +1,6 @@
+rule,direction,source,destination,port,action,comment
+1,inbound,any,FS01,445,allow,"file sharing for remote staff"
+2,inbound,any,POS01,3389,allow,"vendor remote support"
+3,inbound,10.0.0.0/24,FS01,445,allow,"office LAN file sharing"
+4,outbound,any,any,any,allow,"default"
+5,inbound,any,any,any,deny,"default deny"

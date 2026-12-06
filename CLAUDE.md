@@ -9,6 +9,12 @@ report, and paid monthly monitoring.
 This project is separate from the user's Sentinel trading-research project.
 Don't mix the two.
 
+**This repo is the one home of the business** (since 2026-12-06): the scan,
+the PC check, AI Guard, the agent that proposes fixes (`agent/`) and the
+console app (`console/`). The `claude-agent-factory` repo is the user's
+study/showcase project for the Claude developer certification, not part of
+the product.
+
 ## Current state (2026-11-24)
 - **Prototype v0.1 works:**
   - Collectors in `aiready/collect.py` (Graph, GET only).
@@ -47,8 +53,8 @@ Don't mix the two.
     report; `aiready report ... --devices <json...>` merges them into a tenant report.
   - Tests: `tests/test_devices.py` (script stays read-only/offline; loader treats
     files as untrusted; findings and diff). Tested on one Windows 11 Home PC.
-  - A first version lives in the claude-agent-factory repo (`checker/`) as a demo;
-    this copy is the product version.
+  - A demo copy lives in the claude-agent-factory study repo (`checker/`); this
+    copy is the product version.
 - **Report dashboard (added 2026-12-04):** `aiready/dashboard.py` draws the tiles at
   the top of the report (score meter and change since last scan, problems by
   severity, new vs fixed, problems by area, items per PC). Plain inline SVG with
@@ -59,8 +65,28 @@ Don't mix the two.
   tenant scan if `aiready.local.json` (git-ignored) sets tenant/client_id + report
   (`reports/latest.html`, `reports/latest-summary.md`). Snapshots go to `snapshots/`,
   PC results to `pcs/`; a run compares only with the last run of the same kind.
-  The Agent Factory Console's "Run full check" button calls it; sending the summary
-  to the agent is a separate opt-in button with a confirmation.
+  The console's "Run full check" button calls it; sending the summary to the
+  agent is a separate opt-in button with a confirmation.
+- **Agent (moved in 2026-12-06 from claude-agent-factory):** `agent/`, same layout as
+  before so the workspace lock file still resolves.
+  - `agent/factory/run_task.py` runs one task on Claude Managed Agents in the
+    client's own Anthropic workspace (`ant` profile `client-<name>`), with a dollar
+    cap, uploads read-only copies of files, and saves the agent's output to
+    `agent/runs/<client>/<session>/` (git-ignored).
+  - `agent/agents/operations-agent.md` (the agent), `agent/environments/sandbox.yaml`
+    (offline sandbox), `agent/clients/<name>.yaml` + `.claude-lock.json` (one per
+    client), `agent/scripts/new-client.ps1` and `apply-client.ps1`,
+    `agent/samples/demo-dev/` (fictional test files with planted problems).
+  - Tests: `tests/agent/` (`test_definitions.py` enforces the safety rules below).
+- **Console (moved in 2026-12-06):** `console/index.html`, published as the
+  "AI Readiness Console" artifact https://claude.ai/artifact/5DdB5CMqdrYu4cKJY3LyM1
+  and installable as a desktop app. One folder (this repo): Run full check
+  (`aiready run`), Ask the agent for fixes (opt-in), Run a task, and approve /
+  reject / later for each proposal (decisions saved in the artifact's database:
+  proposal number and title only, never proposal text). After editing it, copy it
+  to a folder the session can read and republish the artifact.
+- **GitHub checks:** `.github/workflows/checks.yml` runs pytest and the node tests,
+  offline, with no credentials.
 - **Planning doc:** the "AI Hardening for Small Businesses" Claude doc at
   https://claude.ai/artifact/FUgEkauXnTZVRU6fMZBd8H (niche research,
   checklist, automation scope, cautions).
@@ -76,7 +102,11 @@ Don't mix the two.
 ```
 **New machine setup:**
 ```powershell
-python -m venv .venv; .venv\Scripts\python.exe -m pip install msal requests pytest
+python -m venv .venv; .venv\Scripts\python.exe -m pip install msal requests anthropic pyyaml pytest
+```
+**Agent** (only when the user asks for that specific action; it costs money):
+```powershell
+cd agent; ..\.venv\Scripts\python.exe factory/run_task.py --client demo-dev --task "..." --file samples\demo-dev\firewall-rules.csv
 ```
 
 ## Hard rules
@@ -105,8 +135,23 @@ python -m venv .venv; .venv\Scripts\python.exe -m pip install msal requests pyte
    secret goes in Windows Credential Manager (`keyring`) or a key vault,
    never in files.
 6. **Git:** show the diff and ask before committing or pushing. No
-   destructive git.
-7. **Honest claims.**
+   destructive git. Never commit `agent/runs/` (downloaded client outputs).
+7. **Agent safety** (`tests/agent/test_definitions.py` enforces 7.1 and 7.2):
+   1. **Human approval for writes.** The agent reads uploaded copies and writes
+      proposals. Any tool that reaches a client's real systems must use
+      `permission_policy: always_ask`. Never weaken that test.
+   2. **Sandbox stays offline:** `agent/environments/sandbox.yaml` on `limited`
+      networking with no allowed hosts, web tools disabled, unless the user asks
+      for a specific site.
+   3. **One workspace per client:** its own Anthropic workspace, `ant` profile and
+      lock file. Never run one client's work with another client's profile.
+   4. **No credentials in the repo.** Sign-in is `ant auth login` profiles. Never
+      read, print, create or commit API keys, tokens or vault credentials.
+   5. **No changes in Anthropic workspaces from here:** don't run `ant apply`
+      without `--dry-run`, `run_task.py`, or anything that creates, archives or
+      deletes agents, environments, sessions, files or vaults, unless the user
+      asks for that specific action.
+8. **Honest claims.**
    - The report "lowers risk". It is never a certification or compliance
      audit.
    - The site says "Not affiliated with Microsoft".

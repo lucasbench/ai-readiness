@@ -19,3 +19,6 @@ aiready.local.json
 *.key
 *.local.json
 .claude/settings.local.json
+
+# Agent outputs downloaded from client sessions: client data, never commit.
+runs/

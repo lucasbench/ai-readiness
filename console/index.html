@@ -5,129 +5,207 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AI Readiness Console</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE: a calm change-approval desk for an IT consultant; exact, no hype.
-   IDEA: a change-advisory docket: each agent proposal is a numbered change request awaiting a signature.
-   PICTURE: the docket itself (proposal cards with risk tags and approve/reject stamps) is the working thing.
-   COLOUR and TYPE: cobalt title strip, white sheet, black ink, pale cobalt zones; Space Grotesk 600 + Inter.
-   LAYOUT: narrow strip, run panel with live terminal, then runs list and docket, how-it-works below. */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0d14,#e8ecfb);--mute:light-dark(#4b5263,#9aa3bf);--zone:light-dark(#eef2ff,#121831);--line:light-dark(#d5dcf3,#26304f);--cob:#1240e0;--cobt:light-dark(#1240e0,#7d9bff);--ok:light-dark(#0f6b43,#5fd29b);--no:light-dark(#b3261e,#ff8a80);--mid:light-dark(#9a5200,#ffb866)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* VOICE: a calm readiness check for a small-business owner; plain words, exact, no hype.
+   IDEA: one question (ready for Copilot?), one score, then the trail from finding to approved to proven.
+   COLOUR and TYPE: white page, slate ink, a single indigo for actions and progress; red/amber/blue only as risk pills; Inter, mono for IDs.
+   LAYOUT: white top bar, hero with the score card and the check's step timeline, report, change log, task runner and docket, then what it can and can't touch. */
+:root{color-scheme:light;--bg:#ffffff;--ink:#0f172a;--mute:#64748b;--zone:#f8fafc;--line:#e2e8f0;--cob:#4338ca;--cobt:#4338ca;--tint:#eef2ff;--ok:#15803d;--no:#b91c1c;--mid:#b45309;--low:#1d4ed8;--mono:ui-monospace,"Cascadia Mono",Consolas,monospace}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.1;margin:0}
-.strip{background:var(--cob);color:#fff;padding:18px max(5vw,16px);display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
-.strip h1{font-size:clamp(26px,3.4vw,38px);text-wrap:balance}
-.strip p{margin:2px 0 0;opacity:.85;font-size:14px}
+h1,h2,h3{font-family:Inter,system-ui,sans-serif;font-weight:600;line-height:1.15;margin:0;letter-spacing:-.01em}
 .band{padding:clamp(20px,3vw,40px) max(5vw,16px)}
-button,.btn{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
-button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,label.btn:focus-within{outline:3px solid #7d9bff;outline-offset:2px}
-.strip button{background:#fff;color:var(--cob);border:0}
-.primary{background:var(--cob);color:#fff;border-color:var(--cob)}
-input,select,textarea{font:16px Inter,sans-serif;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
-.grid{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:28px;max-width:1240px;margin:0 auto}
+.sec{max-width:1200px;margin:0 auto}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px max(5vw,16px);border-bottom:1px solid var(--line);background:#fff;position:sticky;top:0;z-index:2}
+.brand{display:flex;align-items:center;gap:10px}
+.brand i{width:28px;height:28px;border-radius:8px;background:var(--cob);display:inline-block;position:relative}
+.brand i::after{content:"";position:absolute;left:9px;top:5px;width:7px;height:13px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg)}
+.brand b{font:600 15px Inter}.brand span{font-size:13px;color:var(--mute)}
+.eyebrow{margin:0 0 8px;font:600 13px Inter;color:var(--cob)}
+.hero{background:linear-gradient(#f8faff,#fff)}
+.hero h1{font-size:clamp(30px,4.4vw,48px);text-wrap:balance}
+.lead{max-width:66ch;font-size:clamp(16px,1.5vw,18px);color:#334155;margin:12px 0 24px}
+.top2{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:960px){.top2{grid-template-columns:minmax(0,1fr)}}
+.finding,.prog{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 8px 24px rgba(15,23,42,.05)}
+.finding{margin-bottom:16px}
+.ready{display:flex;align-items:center;gap:16px;padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+.ring{--v:0;width:76px;height:76px;flex:none;border-radius:50%;background:conic-gradient(var(--cob) calc(var(--v)*1%),var(--tint) 0);display:grid;place-items:center}
+.ring b{width:58px;height:58px;border-radius:50%;background:#fff;display:grid;place-items:center;font:700 22px Inter;font-variant-numeric:tabular-nums}
+.ready h2{font-size:19px}.ready p{margin:2px 0 0;color:var(--mute);font-size:14px}
+.pill{display:inline-block;font:600 12px Inter;padding:2px 10px;border-radius:99px;white-space:nowrap}
+.p-high{background:#fee2e2;color:#991b1b}.p-medium{background:#fef3c7;color:#92400e}.p-low{background:#dbeafe;color:#1e40af}.p-info{background:#f1f5f9;color:#334155}.p-ok{background:#dcfce7;color:#166534}
+.finding h3{font-size:18px;margin:8px 0 6px;overflow-wrap:anywhere}
+.finding p{margin:6px 0;color:#334155}
+.acts{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:16px}
+.acts a{color:var(--cob);font-weight:600;font-size:14px}
+.small{font-size:13px;color:var(--mute)}
+.proof{display:inline-block;margin-top:8px}
+.prog-h{display:flex;flex-direction:column;gap:2px;margin-bottom:14px}.prog-h b{font-size:16px}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{position:relative;padding:0 0 18px 34px;font-size:14px;color:var(--mute)}
+.tl li b{display:block;color:var(--ink);font-weight:600;font-size:15px}
+.tl li::before{content:"";position:absolute;left:0;top:1px;width:20px;height:20px;border-radius:50%;border:2px solid var(--line);background:#fff;box-sizing:border-box}
+.tl li:not(:last-child)::after{content:"";position:absolute;left:9px;top:24px;bottom:2px;width:2px;background:var(--line)}
+.tl li.now::before{border-color:var(--cob);box-shadow:0 0 0 4px var(--tint)}
+.tl li.done::before{background:var(--cob);border-color:var(--cob)}
+.tl li.done::after{background:var(--cob)}
+.tl li.done b::after{content:" ✓";color:var(--cob)}
+.tl li.fail::before{border-color:var(--no);background:#fee2e2}
+@media(prefers-reduced-motion:no-preference){.tl li.now::before{animation:pulse 1.4s ease-in-out infinite}@keyframes pulse{50%{box-shadow:0 0 0 7px var(--tint)}}}
+details summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--cob);min-height:32px;display:flex;align-items:center}
+button,.btn{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+button:hover{border-color:#cbd5e1;background:var(--zone)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,label.btn:focus-within,a:focus-visible,summary:focus-visible{outline:3px solid #a5b4fc;outline-offset:2px}
+.primary{background:var(--cob);color:#fff;border-color:var(--cob)}.primary:hover{background:#3730a3;border-color:#3730a3}
+button:disabled{opacity:.55;cursor:default}
+input,select,textarea{font:16px Inter,sans-serif;width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:var(--ink)}
+label{font-size:14px;font-weight:600}
+.reply{display:flex;gap:8px;flex-wrap:wrap}.reply input{flex:1 1 200px;width:auto}
+.warn{color:var(--no);font-size:14px}
+.note{font-size:14px;color:var(--mute);margin:0 0 14px}
+.status{font-size:13px;color:var(--mute);margin-top:6px}
+.load{background:var(--zone);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:18px}
+.load p{margin:8px 0 0;font-size:13px;color:var(--mute)}
+.load input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+label.btn{display:inline-flex;align-items:center}
+code{font:13px var(--mono);background:var(--zone);border:1px solid var(--line);padding:0 4px;border-radius:5px;overflow-wrap:anywhere}
+pre{overflow-x:auto;background:var(--zone);border:1px solid var(--line);border-radius:10px;padding:14px;font:13px/1.5 var(--mono);max-height:420px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chg{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr) minmax(0,300px);gap:8px 20px;padding:16px 4px;border-bottom:1px solid var(--line)}
+.chg:first-child{border-top:1px solid var(--line)}
+@media(max-width:860px){.chg{grid-template-columns:minmax(0,1fr)}}
+.chg .id{font:600 13px var(--mono);color:var(--cob)}
+.chg span{display:block;font-size:13px;color:var(--mute)}
+.chg .what b{display:block;overflow-wrap:anywhere;font-weight:600}
+.mini{list-style:none;margin:0;padding:0;font-size:13px}
+.mini li{padding-left:22px;position:relative;margin:2px 0;color:var(--mute)}
+.mini li::before{position:absolute;left:0;font-weight:700}
+.mini .y{color:var(--ink)}.mini .y::before{content:"✓";color:var(--cob)}
+.mini .n::before{content:"○";color:#94a3b8}
+.mini .x{color:var(--no)}.mini .x::before{content:"✕";color:var(--no)}
+.mini .ok{color:var(--ok);font-weight:600}.mini .ok::before{content:"✓";color:var(--ok)}
+.chg .out button{min-height:36px;font-size:13px;margin:8px 6px 0 0}
+.cancant{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-top:16px}
+.cancant div{border:1px solid var(--line);border-radius:16px;padding:20px;background:#fff}
+.cancant h3{font-size:16px;margin-bottom:8px;display:flex;gap:8px;align-items:center}
+.cancant ul{margin:0;padding-left:20px}.cancant li{margin:6px 0;font-size:15px;color:#334155}
+.how{background:var(--zone);border-top:1px solid var(--line)}
+.how ol{margin:0;padding-left:22px;max-width:70ch}.how li{margin:6px 0}
+.grid{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:28px;max-width:1200px;margin:0 auto}
 @media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
 .side h2,.sec h2{font-size:20px;margin-bottom:10px}
-.load{background:var(--zone);border-radius:12px;padding:16px;margin-bottom:18px}
-.load p{margin:8px 0 0;font-size:13px;color:var(--mute)}
-.load input{position:absolute;opacity:0;width:1px;height:1px}
-label.btn{display:inline-flex;align-items:center}
-.client{margin:14px 0 4px;font:600 15px "Space Grotesk",sans-serif;display:flex;justify-content:space-between;gap:8px}
-.client span{font:500 13px Inter;color:var(--mute)}
+.client{margin:14px 0 4px;font-weight:600;font-size:15px;display:flex;justify-content:space-between;gap:8px}
+.client span{font-weight:500;font-size:13px;color:var(--mute)}
 .run{display:block;width:100%;text-align:left;margin:4px 0;padding:10px 12px;min-height:44px;font-weight:500;font-size:14px}
-.run[aria-current=true]{border-color:var(--cob);background:var(--zone)}
+.run[aria-current=true]{border-color:var(--cob);background:var(--tint)}
 .run small{display:block;color:var(--mute);font-weight:400}
-.empty{border:1px dashed var(--line);border-radius:12px;padding:28px;color:var(--mute)}
-.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-top:14px;counter-reset:s}
-.steps div{background:var(--zone);border-radius:10px;padding:14px;color:var(--ink);font-size:14px}
-.steps b{display:block;font-family:"Space Grotesk";font-size:16px;margin-bottom:4px}
-.head{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:baseline;justify-content:space-between;border-bottom:2px solid var(--ink);padding-bottom:10px}
-.head h2{font-size:clamp(24px,3vw,32px)}
-.head a{color:var(--cobt);font-weight:600;font-size:14px}
+.empty{border:1px dashed #cbd5e1;border-radius:14px;padding:28px;color:var(--mute)}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-top:14px}
+.steps div{background:var(--zone);border:1px solid var(--line);border-radius:12px;padding:14px;color:var(--ink);font-size:14px}
+.steps b{display:block;font-size:15px;margin-bottom:4px}
+.head{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:baseline;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:10px}
+.head h2{font-size:clamp(22px,2.6vw,28px)}
+.head a{color:var(--cob);font-weight:600;font-size:14px}
 .meta{font-size:13px;color:var(--mute);margin-top:6px}
 .tally{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}
-.tally div{background:var(--zone);border-radius:10px;padding:10px 12px}
-.tally b{display:block;font:600 clamp(24px,3vw,32px) "Space Grotesk";font-variant-numeric:tabular-nums}
+.tally div{background:var(--zone);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.tally b{display:block;font:700 clamp(22px,2.6vw,28px) Inter;font-variant-numeric:tabular-nums}
 .tally span{font-size:13px;color:var(--mute)}
 .bar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--line);margin-bottom:18px}
 .bar i{display:block;height:100%}
-.note{font-size:14px;color:var(--mute);margin:0 0 14px}
-.card{border:1px solid var(--line);border-radius:12px;margin:0 0 14px;overflow:hidden}
-.card.approved{border-color:var(--ok)}.card.rejected{border-color:var(--no)}
-.ct{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;background:var(--zone)}
-.num{font:600 22px "Space Grotesk";color:var(--cobt);min-width:28px}
-.ct h3{font-size:18px;flex:1}
-.risk{font:600 12px Inter;padding:3px 8px;border-radius:99px;border:1px solid currentColor;white-space:nowrap}
-.r-high{color:var(--no)}.r-medium{color:var(--mid)}.r-low{color:var(--mute)}
+.card{border:1px solid var(--line);border-radius:14px;margin:0 0 14px;overflow:hidden;background:#fff}
+.card.approved{border-color:#86efac}.card.rejected{border-color:#fca5a5}
+.ct{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;background:var(--zone);border-bottom:1px solid var(--line)}
+.num{font:700 20px Inter;color:var(--cob);min-width:26px}
+.ct h3{font-size:17px;flex:1}
+.risk{font:600 12px Inter;padding:2px 10px;border-radius:99px;white-space:nowrap}
+.r-high{background:#fee2e2;color:#991b1b}.r-medium{background:#fef3c7;color:#92400e}.r-low{background:#f1f5f9;color:#334155}
 .cb{padding:4px 16px 14px}
 .f{margin-top:10px}.f h4{margin:0;font:600 13px Inter;color:var(--mute)}
 .f p{margin:2px 0}.f ul,.f ol{margin:4px 0;padding-left:22px}
-code{font:13px ui-monospace,Consolas,monospace;background:var(--zone);padding:1px 4px;border-radius:4px;overflow-wrap:anywhere}
 .dec{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px;border-top:1px solid var(--line)}
 .dec input{flex:1 1 220px;width:auto}
 .dec .ok[aria-pressed=true]{background:var(--ok);color:#fff;border-color:var(--ok)}
 .dec .no[aria-pressed=true]{background:var(--no);color:#fff;border-color:var(--no)}
-.dec .later[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.dec .later[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
 .stamp{flex-basis:100%;font-size:13px;color:var(--mute)}
 .files{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 16px}
 .files button{min-height:36px;font-size:13px;font-weight:500}
-pre{overflow-x:auto;background:var(--zone);border-radius:10px;padding:14px;font:13px/1.5 ui-monospace,Consolas,monospace;max-height:420px}
-.sec{max-width:1240px;margin:0 auto}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
-.cmd{display:flex;gap:8px;align-items:stretch;margin-top:10px}.cmd pre{flex:1;margin:0;max-height:none;white-space:pre-wrap;overflow-wrap:anywhere}
-.how{background:var(--zone)}
-.how ol{margin:0;padding-left:22px;max-width:70ch}.how li{margin:6px 0}
-.status{font-size:13px;color:var(--mute);margin-top:6px}
+.cmd{display:flex;gap:8px;align-items:stretch;margin-top:10px}.cmd pre{flex:1;margin:0;max-height:none}
 @media(max-width:600px){.tally{grid-template-columns:repeat(2,minmax(0,1fr))}.cmd{flex-direction:column}}
 @media(prefers-reduced-motion:no-preference){.card{transition:border-color .25s}}
 [hidden]{display:none!important}
 .runbox{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:24px;align-items:start}
 @media(max-width:900px){.runbox{grid-template-columns:minmax(0,1fr)}}
 .picks{display:flex;flex-wrap:wrap;gap:6px 16px;margin:6px 0 10px;font-size:14px}
-.picks label{display:flex;gap:6px;align-items:center;min-height:32px}.picks input{width:auto}
-label{font-size:14px;font-weight:500}
-.term{background:#0a0d18;color:#dfe6ff;border-radius:12px;padding:12px;min-height:260px;display:flex;flex-direction:column;gap:10px}
-.term pre{flex:1;margin:0;background:none;color:inherit;max-height:420px;min-height:200px;white-space:pre-wrap;overflow-wrap:anywhere;padding:4px}
-.term .st{font-size:13px;color:#9aa3bf}.term a{color:#9db4ff;font-weight:600}
-.ask{background:#fff4d6;color:#3b2a00;border-radius:10px;padding:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.picks label{display:flex;gap:6px;align-items:center;min-height:32px;font-weight:500}.picks input{width:auto}
+.term{background:var(--zone);border:1px solid var(--line);border-radius:14px;padding:12px;min-height:260px;display:flex;flex-direction:column;gap:10px}
+.term pre{flex:1;margin:0;background:#fff;max-height:420px;min-height:200px}
+.term .st{font-size:13px;color:var(--mute)}.term a{color:var(--cob);font-weight:600}
+.ask{background:#fef3c7;color:#422006;border:1px solid #fcd34d;border-radius:12px;padding:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .ask p{margin:0;flex-basis:100%;font-size:14px;overflow-wrap:anywhere}
-.ask .ok{background:#0f6b43;color:#fff;border-color:#0f6b43}.ask .no{background:#b3261e;color:#fff;border-color:#b3261e}
-.reply{display:flex;gap:8px;flex-wrap:wrap}.reply input{flex:1 1 200px;width:auto;background:#121831;color:#e8ecfb;border-color:#26304f}
-.reply button{background:#121831;color:#e8ecfb;border-color:#26304f}
-.warn{color:var(--no);font-size:14px}
+.ask .ok{background:var(--ok);color:#fff;border-color:var(--ok)}.ask .no{background:var(--no);color:#fff;border-color:var(--no)}
 </style>
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
 </head>
 <body>
-<header class="strip">
-  <div><h1>AI Readiness Console</h1><p>Run the full check, ask the agent for fixes, and record who approved what. Nothing here changes a client's systems.</p></div>
+<header class="topbar">
+  <div class="brand"><i aria-hidden="true"></i><div><b>AI Readiness</b> <span>Console</span></div></div>
   <div id="install"></div>
 </header>
 
-<section class="band" style="padding-bottom:0">
+<section class="band hero" style="padding-bottom:0">
  <div class="sec">
-  <h2>Full check</h2>
-  <p class="note" id="fullmode">One button checks this PC (read-only), scans Microsoft 365 if a tenant is set up, and builds the AI readiness report. Nothing is sent anywhere.</p>
-  <label for="scanfolder">AI Readiness Scan folder on this computer</label>
-  <div class="reply" style="margin-top:6px"><input id="scanfolder" value="~/ai-readiness-scan"><button id="fullrun" class="primary" type="button">Run full check</button></div>
-  <p class="warn" id="fullerr" hidden></p>
-  <div class="st" id="fullstatus" style="margin-top:10px"></div>
-  <pre id="fullout" hidden aria-live="polite"></pre>
-  <div class="load" id="agentbox" hidden style="margin-top:14px">
+  <p class="eyebrow">AI readiness check</p>
+  <h1>Is your business ready for Copilot?</h1>
+  <p class="lead">A read-only check of your PCs and Microsoft 365. The agent suggests fixes, a person approves and makes each change, and a re-check shows it worked. Every decision is logged.</p>
+  <div class="top2">
+   <div>
+    <article class="finding" id="finding" aria-live="polite">
+     <div class="ready"><div class="ring"><b>–</b></div><div><h2>No check yet</h2><p>Run the full check to get your score.</p></div></div>
+     <p>It checks this PC, scans Microsoft 365 if a tenant is set up, and builds the report. Nothing is sent anywhere.</p>
+    </article>
+    <label for="scanfolder">AI Readiness Scan folder on this computer</label>
+    <div class="reply" style="margin-top:6px"><input id="scanfolder" value="~/ai-readiness-scan"><button id="fullrun" class="primary" type="button">Run full check</button></div>
+    <p class="small" id="fullmode">About a minute. If a tenant is set up, the full output opens to show a Microsoft sign-in code.</p>
+    <p class="warn" id="fullerr" hidden></p>
+    <div class="load" id="agentbox" hidden style="margin-top:14px">
    <button id="agentask" type="button">Ask the agent for fixes</button>
    <p>Optional. The agent reads the report's findings and writes proposals you approve or reject below.</p>
    <div id="agentconfirm" hidden style="margin-top:10px">
     <p id="agentwhat" style="color:var(--ink);font-size:14px"></p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button id="agentgo" class="primary" type="button">Send to the agent</button><button id="agentcancel" type="button">Cancel</button></div>
    </div>
+    </div>
+   </div>
+   <aside class="prog" aria-label="Check progress">
+    <div class="prog-h"><b>Check progress</b><span class="small" id="fullstatus" aria-live="polite">No check has run here yet.</span></div>
+    <ol class="tl" id="steps">
+     <li><b>Check this PC</b>Read-only, offline</li>
+     <li><b>Microsoft 365</b>Only if a tenant is set up</li>
+     <li><b>Build the report</b>Score, findings, what changed</li>
+    </ol>
+    <details id="outbox"><summary>Show the full output</summary><pre id="fullout">No output yet.</pre></details>
+   </aside>
   </div>
   <iframe id="report" title="AI readiness report" sandbox="" hidden style="width:100%;height:80vh;border:1px solid var(--line);border-radius:12px;margin-top:14px;background:#fff"></iframe>
  </div>
 </section>
 
+<section class="band" style="padding-bottom:0" id="changelog">
+ <div class="sec">
+  <p class="eyebrow">Change log</p>
+  <h2 style="font-size:clamp(22px,2.6vw,30px)">Every decision, with proof</h2>
+  <p class="note" style="margin-top:6px">Each approve or reject gets a change ID, who decided and when, and the score at that time. After a person makes an approved change, <b>Re-check</b> runs the full check again; confirm the finding is gone and the log records it as verified, with the new score.</p>
+  <div id="log"><p class="note">No decisions recorded yet.</p></div>
+ </div>
+</section>
+
 <section class="band" style="padding-bottom:0">
  <div class="sec">
+  <p class="eyebrow">Agent tasks</p>
   <h2>Run a task</h2>
   <p class="note" id="runmode">Checking whether this window can start runs…</p>
   <div id="connect" class="load" hidden>
@@ -189,14 +267,30 @@ label{font-size:14px;font-weight:500}
 
 <section class="band how">
  <div class="sec">
-  <h2>How this console fits</h2>
+  <p class="eyebrow">What this can and can't touch</p>
+  <h2 style="font-size:clamp(22px,2.6vw,30px)">Read-only by design</h2>
+  <div class="cancant">
+   <div class="can"><h3><span class="pill p-ok">Can</span> Read and report</h3><ul>
+    <li>Read this PC's security and AI settings (Check-MyPC, offline).</li>
+    <li>Read the Microsoft 365 tenant with read-only permissions. The sign-in token stays in memory and is never saved.</li>
+    <li>Send the findings to the agent, only when you press the button and confirm.</li>
+    <li>Record decisions: change ID, proposal number and title, who, when, the score.</li>
+   </ul></div>
+   <div class="never"><h3><span class="pill p-high">Never</span> Change or store</h3><ul>
+    <li>Changes a setting on a PC or in the tenant.</li>
+    <li>Stores a password, token or API key.</li>
+    <li>Lets the agent reach a client's systems: it runs offline, on read-only copies.</li>
+    <li>Makes a change because something was approved. A person does that.</li>
+   </ul></div>
+  </div>
+  <details><summary>How this console fits together</summary>
   <ol>
    <li><b>The engine</b> is <code>agent/factory/run_task.py</code>. It signs in with the client's own profile, starts a session with a dollar cap, and saves the agent's files to <code>agent/runs/</code>. The Run button starts exactly that script, with the project's <code>.venv</code> Python, inside this app's own terminal.</li>
    <li><b>Approvals</b>: when the agent wants to use a tool that needs a person, the script asks, and this app shows Allow and Deny buttons. Close the app mid-run and the script stops asking; unattended, it denies.</li>
    <li><b>This console</b> holds no keys and never talks to a client's systems. Sign-in comes from the client's <code>ant</code> profile on this computer.</li>
    <li><b>Decisions</b> (approve, reject, later, a note, who and when) are saved with this page. Proposal text is never saved, only its number and title.</li>
    <li><b>Approving</b> records a decision. It does not make the change: a person does that, using the proposal's steps and undo.</li>
-  </ol>
+  </ol></details>
  </div>
 </section>
 
@@ -398,7 +492,7 @@ $("#reply").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.prev
 $("#stop").addEventListener("click", () => send("\x03"));
 
 /* --- Full check: one button runs `aiready run` in the AI Readiness Scan folder --- */
-const S = { root: "", py: "", pty: null, out: "", summary: "" };
+const S = { root: "", py: "", pty: null, out: "", summary: "", score: null, pending: null, pendingDone: false };
 const fullErr = (t) => { $("#fullerr").hidden = !t; $("#fullerr").textContent = t || ""; return false; };
 async function connectScan(fromClick) {
   if (!(await access(fromClick, fullErr))) return false;
@@ -420,26 +514,61 @@ async function loadReport() {
   }
   S.summary = (await fs.exists(sum)) ? sum : "";
   $("#agentbox").hidden = !S.summary;
+  if (S.summary) renderFinding(await fs.readFile(sum, "utf8"), (await fs.stat(sum).catch(() => null))?.mtimeMs);
 }
-$("#fullrun").addEventListener("click", async () => {
+/* The summary is sorted most urgent first, so the first "## [SEVERITY] area: title" is the top finding.
+   Its text comes from scanned systems: always escaped, never treated as markup. */
+function renderFinding(text, when) {
+  const lines = text.split("\n"), sc = text.match(/^Score (\d+)\/100 \(grade ([A-F])\)/m);
+  S.score = sc ? +sc[1] : null;
+  const heads = lines.map((l, i) => [l.match(/^## \[(HIGH|MEDIUM|LOW|INFO)\] (.+)$/), i]).filter(([m]) => m);
+  const urgent = heads.filter(([m]) => m[1] === "HIGH" || m[1] === "MEDIUM").length;
+  const fixed = lines.filter((l) => l.startsWith("- Fixed: ")).length, since = (text.match(/^Since the last run \(([^)]+)\)/m) || [])[1];
+  const made = when ? "Report made " + new Date(when).toLocaleString() : "";
+  const [head, sub] = !heads.length ? ["Nothing to fix right now", "No findings in the last check."]
+    : urgent ? ["Not yet", `${urgent} high or medium finding${urgent === 1 ? "" : "s"} to fix first.`]
+    : ["Nearly", "Only low-risk or information items left."];
+  const ring = `<div class="ready"><div class="ring" style="--v:${sc ? +sc[1] : 0}" role="img" aria-label="Score ${sc ? sc[1] : "unknown"} out of 100"><b>${sc ? sc[1] : "–"}</b></div><div><h2>${head}</h2><p>${esc(sub)}${sc ? ` Grade ${sc[2]}.` : ""}</p></div></div>`;
+  const proof = fixed ? `<span class="pill p-ok proof">✓ ${fixed} fixed since ${esc(since || "the last run")}</span>` : "";
+  const el = $("#finding");
+  if (!heads.length) { el.innerHTML = `${ring}<p class="small">${esc(made)}</p>${proof}`; return; }
+  const [m, i] = heads[0], sev = m[1].toLowerCase();
+  const why = lines.slice(i + 1).find((l) => l.trim() && !l.startsWith("#")) || "";
+  const label = { high: "High risk", medium: "Medium risk", low: "Low risk", info: "For information" }[sev];
+  el.innerHTML = `${ring}<p class="small">Top finding, 1 of ${heads.length}</p><span class="pill p-${sev}">${label}</span><h3>${esc(m[2])}</h3><p>${esc(why)}</p>
+    <div class="acts"><button type="button" class="primary" id="f-agent">Ask the agent for fixes</button><a href="#report">See the full report</a></div>
+    <p class="small" style="margin-top:12px">${esc(made)}</p>${proof}`;
+  $("#f-agent").onclick = () => { $("#agentask").click(); $("#agentbox").scrollIntoView({ behavior: "smooth", block: "center" }); };
+}
+$("#fullrun").addEventListener("click", () => fullCheck());
+async function fullCheck(after) {
   if (!D.desk?.pty) return fullErr("Run full check works only in the installed app. Open this page in the Claude desktop app, click Install as app, then press it there. In a terminal: .venv\\Scripts\\python.exe -m aiready run");
   if (S.pty) return fullErr("A full check is already running.");
-  if (!(await connectScan(true))) return;
-  S.out = ""; $("#fullout").textContent = ""; $("#fullout").hidden = false; $("#agentconfirm").hidden = true;
-  $("#fullstatus").textContent = "Running the full check… (about a minute; a Microsoft sign-in code appears here if a tenant is set up)";
+  $("#steps").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  if (!(await connectScan(true))) return false;
+  S.out = ""; $("#fullout").textContent = ""; $("#agentconfirm").hidden = true;
+  $("#fullstatus").textContent = "Running the full check… about a minute.";
   $("#fullrun").disabled = true;
   const nat = (x) => (D.win ? x.replace(/\//g, "\\") : x);
   const p = D.desk.pty.spawn(nat(S.py), ["-m", "aiready", "run"], { cwd: nat(S.root), cols: 110, rows: 32 });
   S.pty = p;
-  p.onData((d) => { S.out = (S.out + clean(d)).slice(-100000); const pre = $("#fullout"); pre.textContent = S.out; pre.scrollTop = pre.scrollHeight; });
+  setSteps(0);
+  p.onData((d) => {
+    S.out = (S.out + clean(d)).slice(-100000); const pre = $("#fullout"); pre.textContent = S.out; pre.scrollTop = pre.scrollHeight;
+    const st = [...S.out.matchAll(/== Step (\d) of 3/g)].pop(); if (st) setSteps(+st[1]);
+    if (/devicelogin|enter the code/i.test(S.out)) $("#outbox").open = true;   // the Microsoft sign-in code must be visible
+  });
   p.onError((er) => { S.pty = null; $("#fullrun").disabled = false; $("#fullstatus").textContent = "Couldn't start the full check: " + (er?.message || er); });
   p.onExit(async ({ exitCode }) => {
     S.pty = null; $("#fullrun").disabled = false;
+    setSteps(exitCode === 0 ? 4 : -1);
     await loadReport();
     const score = (S.out.match(/Score \d+\/100 \([A-F]\)[^\n]*/) || [])[0];
     $("#fullstatus").textContent = exitCode === 0 ? `Done. ${score || ""} The report is below.` : `The full check stopped with exit code ${exitCode}. Read the output above.`;
+    if (after) after(exitCode === 0);
   });
-});
+  return true;
+}
 $("#agentask").addEventListener("click", () => {
   const c = $("#c-client").value.trim() || "demo-dev", info = state.clients[c];
   if (!D.root) { fullErr("To ask the agent, first press Connect under Run a task below."); $("#connect").hidden = false; return; }
@@ -542,20 +671,72 @@ async function save(k, r, p, decision, note) {
   const ref = state.db.collection("decisions").doc(k);
   try {
     if (!decision && !note) await ref.delete();
-    else await ref.set({ client: r.client, session: r.session, n: p.n, title: p.title.slice(0, 200), decision: decision || "", note: note.slice(0, 500), by: state.me || "", at: Date.now() });
+    else await ref.set({ client: r.client, session: r.session, n: p.n, title: p.title.slice(0, 200), decision: decision || "", note: note.slice(0, 500), by: state.me || "", at: Date.now(),
+      ...(Number.isFinite(S.score) ? { scoreAt: S.score } : {}) });
   } catch (err) {
     if (err?.code === "invalid_argument") { state.canWrite = false; renderDocket(); }
     $("#dbstatus").textContent = "Couldn't save that decision: " + (err?.message || err?.code || "unknown error");
   }
 }
 
-/* --- app icon: a cobalt tile with a check stamp --- */
+/* step n running: earlier ones done. 4 = all done, -1 = the current one failed. */
+function setSteps(n) {
+  const li = [...document.querySelectorAll("#steps li")];
+  if (n === -1) { const cur = li.find((x) => x.classList.contains("now")); if (cur) { cur.classList.remove("now"); cur.classList.add("fail"); } return; }
+  li.forEach((x, i) => { x.classList.toggle("done", i + 1 < n); x.classList.toggle("now", i + 1 === n); x.classList.remove("fail"); });
+}
+
+/* --- change log: every decision with an ID; approved ones can be re-checked and verified --- */
+const chgId = (at) => "CHG-" + new Date(at).toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-");
+async function renderLog() {
+  const rows = Object.entries(state.decisions).filter(([, d]) => d.decision && d.at).sort((a, b) => b[1].at - a[1].at);
+  if (!rows.length) { $("#log").innerHTML = `<p class="note">${state.db ? "No decisions recorded yet. Approve or reject a proposal below and it appears here." : "The change log needs the decision log: open this page from your claude.ai account."}</p>`; return; }
+  const ids = [...new Set(rows.flatMap(([, d]) => [d.by, d.verifiedBy]).filter(Boolean))];
+  const ps = ids.length && state.user ? await state.user.profiles(ids).catch(() => ({})) : {};
+  const name = (id) => (id ? ps[id]?.name || "Someone" : "Someone");
+  const can = state.db && state.canWrite;
+  $("#log").innerHTML = rows.map(([k, d]) => {
+    const when = (t) => esc(new Date(t).toLocaleDateString([], { month: "short", day: "numeric" }));
+    const sa = Number.isFinite(d.scoreAt), sb = Number.isFinite(d.scoreAfter);
+    let out;
+    if (d.decision === "rejected") out = `<li class="x">Rejected by ${esc(name(d.by))} · ${when(d.at)}</li><li class="n">No change made</li>`;
+    else if (d.decision === "later") out = `<li class="n">Parked by ${esc(name(d.by))} · ${when(d.at)}</li>`;
+    else {
+      out = `<li class="y">Approved by ${esc(name(d.by))} · ${when(d.at)}</li>`;
+      if (d.verified) out += `<li class="y">Change made by a person</li><li class="ok">Verified fixed · ${when(d.verifiedAt)}${sa && sb ? ` · score ${d.scoreAt} → ${d.scoreAfter}` : sb ? ` · score ${d.scoreAfter}` : ""}</li>`;
+      else if (S.pending === k && S.pendingDone) out += `<li class="y">Re-check done${Number.isFinite(S.score) ? `: score ${S.score}` : ""}</li><li class="n">Is the finding gone from the report?</li></ul>${can ? `<button type="button" class="primary" data-verify="${esc(k)}">Confirm fixed</button><button type="button" data-still="${esc(k)}">Still there</button>` : ""}<ul class="mini">`;
+      else if (S.pending === k) out += `<li class="n">Re-checking… see Check progress at the top</li>`;
+      else out += `<li class="n">Change made by a person</li><li class="n">Re-check to prove it</li></ul>${can ? `<button type="button" data-recheck="${esc(k)}">Re-check</button>` : ""}<ul class="mini">`;
+    }
+    return `<div class="chg"><div><b class="id">${chgId(d.at)}</b><span>${esc(new Date(d.at).toLocaleString())}</span></div>
+      <div class="what"><b>#${esc(d.n)} ${esc(d.title)}</b><span>${esc(d.client)}${sa ? ` · score then ${d.scoreAt}` : ""}${d.note ? " · " + esc(d.note) : ""}</span></div>
+      <div class="out"><ul class="mini">${out}</ul></div></div>`;
+  }).join("");
+}
+$("#log").addEventListener("click", async (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.recheck) {
+    if (S.pty) return fullErr("A full check is already running.");
+    S.pending = b.dataset.recheck; S.pendingDone = false; renderLog();
+    const started = await fullCheck((ok) => { S.pendingDone = ok; if (!ok) S.pending = null; renderLog(); });
+    if (!started) { S.pending = null; renderLog(); }
+  } else if (b.dataset.still) { S.pending = null; renderLog(); }
+  else if (b.dataset.verify) {
+    const k = b.dataset.verify, cur = state.decisions[k]; if (!cur || !state.db) return;
+    try {
+      await state.db.collection("decisions").doc(k).set({ ...cur, verified: true, verifiedAt: Date.now(), verifiedBy: state.me || "", ...(Number.isFinite(S.score) ? { scoreAfter: S.score } : {}) });
+      S.pending = null;
+    } catch (err) { $("#dbstatus").textContent = "Couldn't record that check: " + (err?.message || err?.code || "unknown error"); }
+  }
+});
+
+/* --- app icon: an indigo tile with a checked sheet --- */
 function drawIcon() {
   const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d");
-  g.fillStyle = "#1240e0"; g.beginPath(); g.roundRect(8, 8, 240, 240, 52); g.fill();
-  g.fillStyle = "#fff"; g.beginPath(); g.roundRect(58, 46, 140, 170, 14); g.fill();
-  g.fillStyle = "#c9d5ff"; [86, 112, 138].forEach((y) => g.fillRect(80, y, 96, 10));
-  g.strokeStyle = "#0f6b43"; g.lineWidth = 18; g.lineCap = g.lineJoin = "round"; g.beginPath(); g.moveTo(132, 178); g.lineTo(156, 200); g.lineTo(206, 146); g.stroke();
+  g.fillStyle = "#4338ca"; g.beginPath(); g.roundRect(8, 8, 240, 240, 52); g.fill();
+  g.fillStyle = "#ffffff"; g.beginPath(); g.roundRect(58, 46, 140, 170, 14); g.fill();
+  g.fillStyle = "#c7d2fe"; [86, 112, 138].forEach((y) => g.fillRect(80, y, 96, 10));
+  g.strokeStyle = "#15803d"; g.lineWidth = 18; g.lineCap = g.lineJoin = "round"; g.beginPath(); g.moveTo(132, 178); g.lineTo(156, 200); g.lineTo(206, 146); g.stroke();
   return c.toDataURL("image/png");
 }
 
@@ -584,7 +765,7 @@ function drawIcon() {
       offer(await desktop.install.state().catch(() => "unavailable"));
     }
   }
-  if (!db) { $("#dbstatus").textContent = "Decisions can't be saved here: sign in to claude.ai, or open this page from your account."; renderDocket(); return; }
+  if (!db) { $("#dbstatus").textContent = "Decisions can't be saved here: sign in to claude.ai, or open this page from your account."; renderDocket(); renderLog(); return; }
   state.db = db;
   const t = setTimeout(() => ($("#dbstatus").textContent = "The decision log isn't reachable yet. Decisions shown may be out of date."), 10000);
   db.collection("decisions").onSnapshot((snap) => {
@@ -592,6 +773,7 @@ function drawIcon() {
     state.decisions = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()]));
     $("#dbstatus").textContent = `Decision log connected · ${snap.size} decision${snap.size === 1 ? "" : "s"} recorded` + (state.canWrite ? "" : " · you can view, not decide");
     if (!document.activeElement?.matches(".dec input")) { renderRuns(); renderDocket(); }
+    renderLog();
   }, (err) => { clearTimeout(t); $("#dbstatus").textContent = "Decision log stopped: " + (err?.message || err?.code); });
 })();
 buildCmd();

@@ -231,6 +231,12 @@ def cmd_mock(args):
           f"{len(findings)} findings, {len(tenant.calls)} Graph calls")
 
 
+def cmd_live(args):
+    """Watch the scanner's read-only calls live in a browser (fake company only)."""
+    from .live import serve
+    serve(port=args.port, delay=args.delay, open_browser=not args.no_browser)
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="aiready", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -279,6 +285,11 @@ def main(argv=None):
     m.add_argument("--users", type=int, default=40)
     m.add_argument("--sites", type=int, default=10)
     m.set_defaults(func=cmd_mock)
+    lv = sub.add_parser("live", help="watch a scan of the fake company live in a browser (127.0.0.1 only)")
+    lv.add_argument("--port", type=int, default=8765)
+    lv.add_argument("--delay", type=float, default=0.15, help="seconds between calls, so you can watch")
+    lv.add_argument("--no-browser", action="store_true")
+    lv.set_defaults(func=cmd_live)
     args = p.parse_args(argv)
     args.func(args)
 

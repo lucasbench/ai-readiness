@@ -83,24 +83,33 @@ Add `--azure` to also check the tenant's Azure subscriptions, read-only:
 No subscriptions found is a note, not a problem: most small offices that only
 use Microsoft 365 have none.
 
+**Testing the Azure checks:** the private `lucasbench/sc500-lab` repo has a
+deliberately weak "scan target" (one resource per check), the findings it should
+produce, and `scan-target/check_scan.py` to compare a real scan against them.
+Deploy it only in a lab subscription and tear it down the same day.
+
 ## What it checks (v0.1)
 
 | Area | Checks |
 |---|---|
-| Identity | MFA enforced for all users, MFA registration, legacy sign-in blocked, global admin count, stale guests |
+| Identity | MFA enforced for all users, MFA registration, legacy sign-in blocked, global admin count, stale guests, SMS/voice codes allowed, phishing-resistant MFA for admins, permanent global admins with no PIM (P2 only), risk-based policies missing when P2 is licensed |
 | Sharing | Tenant "Anyone" setting, Anyone links, company-wide links, items shared with "Everyone" groups |
 | Data protection | Sensitivity labels published |
-| AI apps | User consent setting, AI apps with delegated access, other apps with broad file or mail access |
+| AI apps | User consent setting, AI apps with delegated access, other apps with broad file or mail access, apps with application permissions that can make themselves admin or read everyone's mail/files/chats, app registrations with secrets valid over a year |
 | Azure storage (`--azure`) | Account keys (Shared Key) allowed, anonymous blob access, open to all networks, TLS below 1.2, HTTP allowed |
 | Key Vault (`--azure`) | Soft delete, purge protection, access policies vs Azure RBAC, open to all networks, expired or never-expiring secrets and keys (dates only, never values) |
 | Azure AI (`--azure`) | Azure OpenAI / AI services accepting API keys, open to all networks, model deployments with Prompt Shields off |
 | Azure network (`--azure`) | NSG rules that let the internet reach RDP, SSH, WinRM, database or file-sharing ports (the first matching rule by priority decides); subnets without an NSG |
 | Azure VMs (`--azure`) | VMs whose RDP/SSH/WinRM is actually reachable from the internet (public IP plus every NSG on the path), other VMs with a public IP, Trusted launch, encryption at host |
 | Azure SQL (`--azure`) | Firewall open to the whole internet, "Allow Azure services", SQL passwords still allowed (not Entra-only), auditing off, TLS below 1.2, databases with TDE off |
-| Defender for Cloud (`--azure`) | Defender for Storage, Key Vault, AI services, Servers and Azure SQL off where those resources exist; secure score as a note |
+| Azure governance (`--azure`) | More than 3 owners per subscription, permanent owners with no PIM (needs Entra ID P2; skipped quietly without it), no Azure Policy assigned, Azure Policy non-compliance (note), Key Vaults, backup vaults, SQL servers and virtual networks without a delete lock |
+| Azure backup (`--azure`) | Backup vaults with soft delete off, not immutable, or without multi-user authorization |
+| Azure apps (`--azure`) | App Service / Functions: HTTP allowed, TLS below 1.2, plain FTP, remote debugging, publishing passwords, no managed identity. Container registries: admin user, anonymous pull. AKS: local accounts, public API server, no network policy, no Azure Policy add-on |
+| Security logging (`--azure`) | No Microsoft Sentinel, workspaces keeping logs under 90 days, Sentinel with no data connectors, Entra ID sign-in and audit logs not sent to a workspace, Azure activity log not exported |
+| Defender for Cloud (`--azure`) | Defender for Storage, Key Vault, AI services, Servers, Azure SQL, App Service and Containers off where those resources exist; secure score as a note |
 
-The Azure checks are phases 1 and 2 of covering the SC-500 exam topics
-(governance, app platform, Sentinel and more Entra checks come next). The
+The Azure checks are phases 1 to 3 of covering the SC-500 exam topics (more
+Entra ID checks come next). The
 report doesn't claim SC-500 or any other compliance.
 
 ## Known limits
@@ -111,9 +120,12 @@ report doesn't claim SC-500 or any other compliance.
 - **Site-level "Everyone except external users":** this membership isn't
   read yet, only item-level grants. Use SharePoint's data access governance
   reports for site level.
-- **AI apps:** detection is by name keywords, and only delegated grants are
-  covered. Application-permission grants and AI websites used in a browser
-  aren't seen (the latter needs Defender for Cloud Apps).
+- **AI apps:** detection is by name keywords. Microsoft Graph application
+  permissions are covered; application permissions on other APIs (such as
+  Exchange or SharePoint's own) and AI websites used in a browser aren't seen
+  (the latter needs Defender for Cloud Apps).
+- **Entra Agent ID** (agent identities) isn't checked yet: its API is still in
+  preview.
 - **Real tenants:** the prototype has been tested only against fake Graph
   responses, not a live tenant yet. The Azure checks have been tested only
   against fake Azure Resource Manager responses.
@@ -123,6 +135,11 @@ report doesn't claim SC-500 or any other compliance.
   VM exposure covers NSGs only: Azure Firewall, network virtual appliances and
   Azure Virtual Network Manager admin rules aren't read yet, so a VM shown as
   exposed may in fact be filtered further along.
+  Sentinel data connectors are read from the Sentinel connector API; newer
+  content-hub connectors may not be listed, so that list is a note, not a
+  finding. Reading the Entra ID diagnostic settings needs an Entra role such as
+  Security Reader as well as Azure Reader; without it the report says so.
+  Owners are shown by object ID (Azure doesn't return names).
 
 ## Data handling
 

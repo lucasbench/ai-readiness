@@ -1,7 +1,9 @@
 """
 Read-only Azure scan. Phase 1: storage accounts, Key Vault, Azure AI services
 and Defender for Cloud plans. Phase 2: network security groups, virtual
-machines and Azure SQL.
+machines and Azure SQL. Phase 3: governance (owners, PIM, Azure Policy, locks,
+backup), the app platform (App Service, container registries, AKS) and logging
+(Microsoft Sentinel, log retention, where sign-in and activity logs go).
 
 Signs in as a user who holds the Reader role on each subscription. It reads
 settings only: never data, keys, connection strings or secret values. Key Vault
@@ -104,7 +106,7 @@ def _section(fn):
 
 def _query(kind):
     return (f"resources | where type =~ '{kind}' "
-            "| project id, name, kind, sku, resourceGroup, subscriptionId, properties")
+            "| project id, name, type, kind, sku, identity, resourceGroup, subscriptionId, properties")
 
 
 def _open_network(p):
@@ -351,6 +353,148 @@ def summarize_sql(r, subs, arm):
     return server
 
 
+# ---------- governance ----------
+
+OWNER = "8e3af657-a8ff-443c-a75c-2fe8c4bcb635"
+USER_ACCESS_ADMIN = "18d7d88d-d35e-4fb5-a5c3-7773c20a72d9"
+CRITICAL_TYPES = ("microsoft.keyvault/vaults", "microsoft.recoveryservices/vaults", "microsoft.sql/servers",
+                  "microsoft.network/virtualnetworks", "microsoft.dataprotection/backupvaults")
+LOCKS = "/providers/microsoft.authorization/locks/"
+
+
+def _role(a):
+    return _lid((a.get("properties") or {}).get("roleDefinitionId")).rsplit("/", 1)[-1]
+
+
+def lock_scopes(locks):
+    """Each lock covers its scope and everything under it."""
+    return [_lid(l.get("id")).split(LOCKS)[0] for l in locks if LOCKS in _lid(l.get("id"))]
+
+
+def unlocked(resources, scopes):
+    return [r for r in resources
+            if not any(_lid(r.get("id")) == sc or _lid(r.get("id")).startswith(sc + "/") for sc in scopes)]
+
+
+def governance(arm, sub, critical, names):
+    base = f"/subscriptions/{sub['id']}/providers/Microsoft.Authorization"
+    out = {"subscription": sub["name"], "subscription_id": sub["id"]}
+
+    def owners():
+        rows = arm.pages(f"{base}/roleAssignments?$filter=atScope()", "2022-04-01")
+        return [{"principal": (a.get("properties") or {}).get("principalId"),
+                 "type": (a.get("properties") or {}).get("principalType"),
+                 "role": "Owner" if _role(a) == OWNER else "User Access Administrator"}
+                for a in rows if _role(a) in (OWNER, USER_ACCESS_ADMIN)]
+    out["owners"] = _section(owners)
+    out["eligible_owners"] = _section(lambda: sum(
+        1 for a in arm.pages(f"{base}/roleEligibilitySchedules?$filter=atScope()", "2020-10-01")
+        if _role(a) in (OWNER, USER_ACCESS_ADMIN)))
+    out["policy_assignments"] = _section(lambda: sum(1 for _ in arm.pages(f"{base}/policyAssignments", "2023-04-01")))
+
+    def locks():
+        scopes = lock_scopes(arm.pages(f"{base}/locks", "2020-05-01"))
+        mine = [r for r in critical if _lid(r.get("subscriptionId")) == _lid(sub["id"])]
+        return [{**_base(r, names), "type": _lid(r.get("type"))} for r in unlocked(mine, scopes)]
+    out["unlocked"] = _section(locks)
+    out["activity_log_to_workspace"] = _section(lambda: any(
+        (d.get("properties") or {}).get("workspaceId")
+        for d in arm.pages(f"/subscriptions/{sub['id']}/providers/Microsoft.Insights/diagnosticSettings",
+                           "2021-05-01-preview")))
+    return out
+
+
+NONCOMPLIANT = ("policyresources | where type =~ 'microsoft.policyinsights/policystates' "
+                "| where properties.complianceState =~ 'NonCompliant' "
+                "| summarize resources=dcount(tostring(properties.resourceId)) by subscriptionId, "
+                "policy=tostring(properties.policyDefinitionName)")
+
+
+def summarize_backup(r, subs):
+    sec = (r.get("properties") or {}).get("securitySettings") or {}
+    soft = sec.get("softDeleteSettings") or {}
+    soft_state = soft.get("softDeleteState") or soft.get("state")
+    mua = sec.get("multiUserAuthorization")
+    return {**_base(r, subs),
+            "type": "Recovery Services" if _lid(r.get("type")).startswith("microsoft.recoveryservices") else "Backup",
+            "soft_delete": None if soft_state is None else _lid(soft_state) != "disabled",
+            "immutable": _lid((sec.get("immutabilitySettings") or {}).get("state")) in ("unlocked", "locked"),
+            # None: the API didn't say, so the scan can't tell.
+            "mua": None if mua is None else _lid(mua) == "enabled"}
+
+
+# ---------- app platform ----------
+
+WEB_API = "2023-12-01"
+MAX_SITES = 200
+
+
+def summarize_site(r, subs, arm):
+    p = r.get("properties") or {}
+    site = {**_base(r, subs), "kind": r.get("kind"), "https_only": p.get("httpsOnly") is True,
+            "identity": bool(r.get("identity")) and _lid((r.get("identity") or {}).get("type")) not in ("", "none")}
+
+    def config():
+        c = arm.get(f"{r['id']}/config/web", WEB_API).get("properties") or {}
+        scm = arm.get(f"{r['id']}/basicPublishingCredentialsPolicies/scm", WEB_API).get("properties") or {}
+        return {"min_tls": c.get("minTlsVersion") or "1.2", "ftp": c.get("ftpsState") or "AllAllowed",
+                "remote_debugging": c.get("remoteDebuggingEnabled") is True,
+                "basic_auth": scm.get("allow") is not False}
+    site["config"] = _section(config)
+    return site
+
+
+def summarize_registry(r, subs):
+    p = r.get("properties") or {}
+    return {**_base(r, subs), "admin_user": p.get("adminUserEnabled") is True,
+            "anonymous_pull": p.get("anonymousPullEnabled") is True, "open_network": _open_network(p)}
+
+
+def summarize_aks(r, subs):
+    p = r.get("properties") or {}
+    api = p.get("apiServerAccessProfile") or {}
+    addons = p.get("addonProfiles") or {}
+    policy = next((v for k, v in addons.items() if k.lower() == "azurepolicy"), {}) or {}
+    return {**_base(r, subs), "local_accounts": p.get("disableLocalAccounts") is not True,
+            "entra": bool(p.get("aadProfile")),
+            "public_api": not api.get("enablePrivateCluster") and not api.get("authorizedIPRanges"),
+            "network_policy": bool((p.get("networkProfile") or {}).get("networkPolicy")
+                                   not in (None, "", "none")),
+            "azure_policy": policy.get("enabled") is True}
+
+
+# ---------- logging and Microsoft Sentinel ----------
+
+SENTINEL_API = "2024-03-01"
+MAX_WORKSPACES = 20
+SIGNIN_LOGS = {"signinlogs", "auditlogs"}
+
+
+def summarize_workspace(r, subs, arm):
+    p = r.get("properties") or {}
+    ws = {**_base(r, subs), "retention_days": p.get("retentionInDays")}
+
+    def sentinel():
+        states = list(arm.pages(f"{r['id']}/providers/Microsoft.SecurityInsights/onboardingStates", SENTINEL_API))
+        if not states:
+            return {"on": False}
+        kinds = sorted({c.get("kind") for c in arm.pages(
+            f"{r['id']}/providers/Microsoft.SecurityInsights/dataConnectors", SENTINEL_API) if c.get("kind")})
+        return {"on": True, "connectors": kinds}
+    ws["sentinel"] = _section(sentinel)
+    return ws
+
+
+def entra_log_export(arm):
+    """Whether Entra sign-in and audit logs are sent to a Log Analytics workspace (tenant-level setting)."""
+    for d in arm.pages("/providers/microsoft.aadiam/diagnosticSettings", "2017-04-01"):
+        p = d.get("properties") or {}
+        sent = {_lid(l.get("category")) for l in p.get("logs") or [] if l.get("enabled")}
+        if p.get("workspaceId") and SIGNIN_LOGS <= sent:
+            return True
+    return False
+
+
 # ---------- Defender for Cloud ----------
 
 def defender(arm, sub):
@@ -390,4 +534,28 @@ def collect_azure(arm, now=None):
     out["sql_servers"] = _section(lambda: [summarize_sql(r, names, arm)
                                            for r in arm.query(_query("microsoft.sql/servers"), ids)])
     out["defender"] = [defender(arm, s) for s in subs]
+
+    # Phase 3
+    critical = _section(lambda: list(arm.query(
+        "resources | where type in~ (" + ", ".join(f"'{t}'" for t in CRITICAL_TYPES) + ") "
+        "| project id, name, type, resourceGroup, subscriptionId", ids)))
+    out["governance"] = [governance(arm, s, critical if isinstance(critical, list) else [], names) for s in subs]
+    if not isinstance(critical, list):
+        for g in out["governance"]:
+            g["unlocked"] = critical
+    out["policy_noncompliance"] = _section(lambda: [
+        {"subscription": names.get(r.get("subscriptionId"), r.get("subscriptionId")),
+         "policy": r.get("policy"), "resources": r.get("resources")} for r in arm.query(NONCOMPLIANT, ids)])
+    out["backup_vaults"] = _section(lambda: [
+        summarize_backup(r, names) for kind in ("microsoft.recoveryservices/vaults", "microsoft.dataprotection/backupvaults")
+        for r in arm.query(_query(kind), ids)])
+    out["web_apps"] = _section(lambda: [summarize_site(r, names, arm) for r in
+                                        list(arm.query(_query("microsoft.web/sites"), ids))[:MAX_SITES]])
+    out["registries"] = _section(lambda: [summarize_registry(r, names)
+                                          for r in arm.query(_query("microsoft.containerregistry/registries"), ids)])
+    out["aks"] = _section(lambda: [summarize_aks(r, names)
+                                   for r in arm.query(_query("microsoft.containerservice/managedclusters"), ids)])
+    out["workspaces"] = _section(lambda: [summarize_workspace(r, names, arm) for r in
+                                          list(arm.query(_query("microsoft.operationalinsights/workspaces"), ids))[:MAX_WORKSPACES]])
+    out["entra_logs_to_workspace"] = _section(lambda: entra_log_export(arm))
     return out

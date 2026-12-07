@@ -86,7 +86,9 @@ def render(snapshot, findings, changes=None, printable=False):
                     "Key Vault (soft delete, purge protection, access model, network, expiry dates), "
                     "Azure AI services (API keys, network, Prompt Shields), network security groups, virtual machines "
                     "(remote access, public IPs, Trusted launch, encryption at host), Azure SQL (firewall, "
-                    "sign-in, auditing, TLS, TDE) and Defender for Cloud plans</li>")
+                    "sign-in, auditing, TLS, TDE), governance (owners, PIM, Azure Policy, delete locks), backup vaults, "
+                    "App Service, container registries, AKS, security logging (Microsoft Sentinel, retention, "
+                    "where sign-in and activity logs go) and Defender for Cloud plans</li>")
     device_html = ""
     if devices:
         checked += ("<li>Windows PCs (Check-MyPC): updates, antivirus, firewall, exposed services, "

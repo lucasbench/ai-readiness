@@ -99,6 +99,14 @@ the product.
   auditing, TLS, TDE), Defender for Servers / Azure SQL plans. No IP addresses or
   firewall rule values are kept. Tests: `tests/test_azure_phase2.py`. Not yet run
   against a real subscription (the user hasn't built the lab yet).
+- **Azure checks, phase 3 (added 2026-12-07):** governance (owners/UAA > 3, no PIM
+  eligibility, no policy assignments, policy non-compliance via the
+  `policyresources` table, delete locks on Key Vaults, backup vaults, SQL servers
+  and VNets, activity log export), backup vault soft delete / immutability / MUA,
+  App Service, container registries, AKS, and security logging (Microsoft
+  Sentinel onboarding and connectors, retention, Entra sign-in/audit log export).
+  Tests: `tests/test_azure_phase3.py`. "Microsoft Sentinel" here is Microsoft's
+  SIEM, unrelated to the user's Sentinel trading project.
 - **GitHub checks:** `.github/workflows/checks.yml` runs pytest and the node tests,
   offline, with no credentials.
 - **Planning doc:** the "AI Hardening for Small Businesses" Claude doc at

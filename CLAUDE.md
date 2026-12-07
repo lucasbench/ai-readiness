@@ -93,6 +93,12 @@ the product.
   Key Vault items: names, enabled flag and expiry only, never values. Tests:
   `tests/test_azure.py` (fake ARM). Next phases follow the SC-500 study book:
   network/SQL/VMs, then governance/app platform/Sentinel, then Entra additions.
+- **Azure checks, phase 2 (added 2026-12-07):** NSGs (first matching inbound rule
+  by priority, internet sources only), VM exposure (public IP + every NSG on the
+  path; no NSG is open only for Basic public IPs), Azure SQL (firewall, Entra-only,
+  auditing, TLS, TDE), Defender for Servers / Azure SQL plans. No IP addresses or
+  firewall rule values are kept. Tests: `tests/test_azure_phase2.py`. Not yet run
+  against a real subscription (the user hasn't built the lab yet).
 - **GitHub checks:** `.github/workflows/checks.yml` runs pytest and the node tests,
   offline, with no credentials.
 - **Planning doc:** the "AI Hardening for Small Businesses" Claude doc at

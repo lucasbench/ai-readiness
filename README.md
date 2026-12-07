@@ -94,10 +94,13 @@ use Microsoft 365 have none.
 | Azure storage (`--azure`) | Account keys (Shared Key) allowed, anonymous blob access, open to all networks, TLS below 1.2, HTTP allowed |
 | Key Vault (`--azure`) | Soft delete, purge protection, access policies vs Azure RBAC, open to all networks, expired or never-expiring secrets and keys (dates only, never values) |
 | Azure AI (`--azure`) | Azure OpenAI / AI services accepting API keys, open to all networks, model deployments with Prompt Shields off |
-| Defender for Cloud (`--azure`) | Defender for Storage, Key Vault and AI services off where those resources exist; secure score as a note |
+| Azure network (`--azure`) | NSG rules that let the internet reach RDP, SSH, WinRM, database or file-sharing ports (the first matching rule by priority decides); subnets without an NSG |
+| Azure VMs (`--azure`) | VMs whose RDP/SSH/WinRM is actually reachable from the internet (public IP plus every NSG on the path), other VMs with a public IP, Trusted launch, encryption at host |
+| Azure SQL (`--azure`) | Firewall open to the whole internet, "Allow Azure services", SQL passwords still allowed (not Entra-only), auditing off, TLS below 1.2, databases with TDE off |
+| Defender for Cloud (`--azure`) | Defender for Storage, Key Vault, AI services, Servers and Azure SQL off where those resources exist; secure score as a note |
 
-The Azure checks are phase 1 of covering the SC-500 exam topics (network, SQL,
-VMs, governance, app platform, Sentinel and more Entra checks come next). The
+The Azure checks are phases 1 and 2 of covering the SC-500 exam topics
+(governance, app platform, Sentinel and more Entra checks come next). The
 report doesn't claim SC-500 or any other compliance.
 
 ## Known limits
@@ -117,6 +120,9 @@ report doesn't claim SC-500 or any other compliance.
 - **Azure:** Key Vault certificates aren't listed (only secrets and keys).
   Prompt Shields is reported only when the deployment's content filter is
   listed; deployments on a built-in filter the API doesn't return are skipped.
+  VM exposure covers NSGs only: Azure Firewall, network virtual appliances and
+  Azure Virtual Network Manager admin rules aren't read yet, so a VM shown as
+  exposed may in fact be filtered further along.
 
 ## Data handling
 

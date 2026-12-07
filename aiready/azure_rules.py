@@ -1,6 +1,7 @@
 """
-Findings for the Azure scan (phase 1): storage, Key Vault, Azure AI services and
-Defender for Cloud. Pure functions; no network.
+Findings for the Azure scan. Phase 1: storage, Key Vault, Azure AI services and
+Defender for Cloud. Phase 2: network, virtual machines and Azure SQL.
+Pure functions; no network.
 """
 
 from datetime import datetime, timezone
@@ -17,8 +18,20 @@ ITEM_LABELS = {
     "AZ-AI-01": "AI service accepting API keys", "AZ-AI-02": "AI service open to all networks",
     "AZ-AI-03": "Model deployment without Prompt Shields",
     "AZ-DF-01": "Defender for Storage off", "AZ-DF-02": "Defender for Key Vault off",
-    "AZ-DF-03": "Defender for AI services off",
+    "AZ-DF-03": "Defender for AI services off", "AZ-DF-04": "Defender for Servers off",
+    "AZ-DF-05": "Defender for Azure SQL off",
+    "AZ-NW-01": "NSG rule open to the internet (remote access)",
+    "AZ-NW-02": "NSG rule open to the internet (data port)", "AZ-NW-03": "Subnet without an NSG",
+    "AZ-VM-01": "VM with remote access open to the internet", "AZ-VM-02": "VM with a public IP",
+    "AZ-VM-03": "VM without Trusted launch", "AZ-VM-04": "VM without encryption at host",
+    "AZ-SQL-01": "SQL server open to the whole internet", "AZ-SQL-02": "SQL server allowing all Azure services",
+    "AZ-SQL-03": "SQL server allowing SQL passwords", "AZ-SQL-04": "SQL server without auditing",
+    "AZ-SQL-05": "SQL server allowing old TLS", "AZ-SQL-06": "Database without TDE",
 }
+PORT_NAMES = {"22": "SSH", "3389": "RDP", "5985": "WinRM", "5986": "WinRM", "445": "SMB file sharing",
+              "1433": "SQL Server", "3306": "MySQL", "5432": "PostgreSQL", "6379": "Redis",
+              "9200": "Elasticsearch", "27017": "MongoDB"}
+MGMT = {"22", "3389", "5985", "5986"}
 
 
 def _name(r):
@@ -177,12 +190,143 @@ def ai_findings(accounts):
     return out
 
 
+def _ports(ports):
+    return ", ".join(f"{PORT_NAMES.get(str(p), p)} {p}" for p in ports)
+
+
+def network_findings(net):
+    if _err(net):
+        return [not_checked("AZ-NW-00x", "Azure network", "network security groups", net)]
+    out = []
+    for fid, ports, what, severity in (("AZ-NW-01", MGMT, "remote access (RDP, SSH or WinRM)", "medium"),
+                                        ("AZ-NW-02", None, "database or file-sharing ports", "medium")):
+        hits = []
+        for n in net.get("nsgs") or []:
+            open_ = {p: r for p, r in n["open_ports"].items() if (p in MGMT) == (ports is not None)}
+            for rule in sorted(set(open_.values())):
+                hits.append(f"{_name(n)}: rule '{rule}' ({_ports(p for p, r in open_.items() if r == rule)})")
+        if hits:
+            out.append(Finding(fid, severity, "Azure network",
+                               f"{_many(len(hits), 'NSG rule allows', 'NSG rules allow')} {what} from the internet",
+                               "Bots scan the whole internet for these ports within minutes of them opening, "
+                               "then try passwords and known exploits.",
+                               ["Delete the rule, or limit its source to your office's fixed IP address.",
+                                "For admin access use Azure Bastion or just-in-time VM access instead of "
+                                "an open port." if fid == "AZ-NW-01" else
+                                "Reach databases and file shares over a private endpoint or VPN, never "
+                                "straight from the internet."],
+                               hits, hits))
+    bare = net.get("subnets_without_nsg") or []
+    if bare:
+        out.append(Finding("AZ-NW-03", "low", "Azure network",
+                           f"{_many(len(bare), 'subnet has', 'subnets have')} no network security group",
+                           "Without an NSG on the subnet, every VM in it relies on its own network card's "
+                           "rules, and a new VM may have none.",
+                           ["Attach an NSG to each subnet, with inbound internet traffic denied by default.",
+                            "Assign the Azure Policy 'Subnets should be associated with a Network Security "
+                            "Group' to catch new ones."],
+                           bare, bare))
+    return out
+
+
+def vm_findings(vms):
+    if _err(vms):
+        return [not_checked("AZ-VM-00x", "Azure VMs", "virtual machines", vms)]
+    out = []
+    exposed = [f"{_name(v)} ({_ports(v['exposed_ports'])})" for v in vms if v["exposed_ports"]]
+    if exposed:
+        out.append(Finding("AZ-VM-01", "high", "Azure VMs",
+                           f"{_many(len(exposed), 'VM has', 'VMs have')} remote access open to the internet",
+                           "Anyone on the internet can reach the sign-in screen and try passwords. Open RDP "
+                           "is one of the most common ways ransomware gets in.",
+                           ["Close the port in the NSG (or remove the public IP).",
+                            "Connect through Azure Bastion, or turn on just-in-time VM access "
+                            "(Defender for Servers Plan 2) so the port opens only on request, for one IP, "
+                            "for a few hours."],
+                           exposed, [_name(v) for v in vms if v["exposed_ports"]]))
+    _check(out, [v for v in vms if not v["exposed_ports"]], "AZ-VM-02", "low", "Azure VMs",
+           lambda v: v["public_ip"],
+           lambda n: f"{_many(n, 'other VM has', 'other VMs have')} a public IP address",
+           "A public IP is one NSG mistake away from being exposed.",
+           ["Remove public IPs from VMs that don't serve the internet; use Bastion for admin access "
+            "and a load balancer or application gateway for web traffic."])
+    _check(out, vms, "AZ-VM-03", "low", "Azure VMs", lambda v: not v["trusted_launch"],
+           lambda n: f"{_many(n, 'VM is', 'VMs are')} not using Trusted launch",
+           "Trusted launch (Secure Boot and a virtual TPM) stops boot-level malware and rootkits, and "
+           "lets Windows use features like BitLocker with a TPM.",
+           ["Use Trusted launch for new VMs (the default for Gen2 images).",
+            "Existing Gen2 VMs can be upgraded: stop the VM, then change the security type. Test on a copy "
+            "first; Gen1 VMs need to be rebuilt."])
+    _check(out, vms, "AZ-VM-04", "low", "Azure VMs", lambda v: not v["encryption_at_host"],
+           lambda n: f"{_many(n, 'VM does', 'VMs do')} not use encryption at host",
+           "Managed disks are always encrypted at rest, but the temporary disk and disk caches are not "
+           "unless encryption at host is on.",
+           ["Register the EncryptionAtHost feature on the subscription, stop the VM, and turn on "
+            "'Encryption at host' under Disks. Turning it off again undoes it."])
+    return out
+
+
+def sql_findings(servers):
+    if _err(servers):
+        return [not_checked("AZ-SQL-00x", "Azure SQL", "Azure SQL servers", servers)]
+    out, errors, ok = [], [], []
+    for s in servers:
+        if _err(s["details"]):
+            errors.append(f"{_name(s)}: {s['details']['error']}")
+        else:
+            ok.append({**s, **s["details"]})
+    _check(out, ok, "AZ-SQL-01", "high", "Azure SQL", lambda s: s["public_access"] and s["internet_rules"],
+           lambda n: f"{_many(n, 'SQL server accepts', 'SQL servers accept')} connections from the whole internet",
+           "A firewall rule from 0.0.0.0 to 255.255.255.255 lets anyone try to sign in, so only the "
+           "password protects the data.",
+           ["Delete the rule; add only your office's fixed IP address, or use a private endpoint and "
+            "disable public network access."])
+    _check(out, ok, "AZ-SQL-02", "medium", "Azure SQL", lambda s: s["public_access"] and s["azure_services"],
+           lambda n: f"{_many(n, 'SQL server allows', 'SQL servers allow')} all Azure services",
+           "'Allow Azure services and resources to access this server' lets in any Azure resource, "
+           "including ones in other people's subscriptions, not just yours.",
+           ["Turn it off under Networking. Give your own apps access with a private endpoint or a "
+            "virtual network rule instead."])
+    _check(out, ok, "AZ-SQL-03", "medium", "Azure SQL", lambda s: not s["entra_only"],
+           lambda n: f"{_many(n, 'SQL server still allows', 'SQL servers still allow')} SQL passwords",
+           "SQL logins skip Entra ID, MFA and Conditional Access, and their passwords end up in "
+           "connection strings.",
+           ["Move apps to a managed identity and people to Entra ID accounts.",
+            "Then turn on 'Microsoft Entra-only authentication'. Turning it off undoes it."])
+    _check(out, ok, "AZ-SQL-04", "medium", "Azure SQL", lambda s: not s["auditing"],
+           lambda n: f"{_many(n, 'SQL server has', 'SQL servers have')} no auditing",
+           "Without auditing there is no record of who read or changed data, so a breach can't be "
+           "investigated.",
+           ["Turn on auditing at the server level (it covers every database), sending to a Log Analytics "
+            "workspace or a storage account."])
+    _check(out, ok, "AZ-SQL-05", "medium", "Azure SQL", lambda s: s["min_tls"] in ("None", "1.0", "1.1"),
+           lambda n: f"{_many(n, 'SQL server allows', 'SQL servers allow')} TLS older than 1.2",
+           "TLS 1.0 and 1.1 have known weaknesses and are being retired across Azure.",
+           ["Set the minimum TLS version to 1.2 under Networking > Connectivity."])
+    no_tde = [f"{_name(s)}/{d}" for s in ok for d in s["databases_without_tde"]]
+    if no_tde:
+        out.append(Finding("AZ-SQL-06", "high", "Azure SQL",
+                           f"{_many(len(no_tde), 'database has', 'databases have')} encryption at rest (TDE) turned off",
+                           "Without TDE, the database files and backups aren't encrypted at rest.",
+                           ["Turn on Transparent data encryption for each database. It is on by default, "
+                            "so find out why it was turned off first."],
+                           no_tde, no_tde))
+    if errors:
+        out.append(not_checked("AZ-SQL-01x", "Azure SQL", "SQL firewall, sign-in, auditing and TDE settings",
+                               {"error": "; ".join(errors[:5])}))
+    return out
+
+
 PLANS = (("AZ-DF-01", "StorageAccounts", "storage", "Defender for Storage",
           "It alerts on malware uploads, unusual access and data being copied out of storage accounts."),
          ("AZ-DF-02", "KeyVaults", "key_vaults", "Defender for Key Vault",
           "It alerts when secrets are read from unusual places or in unusual amounts."),
          ("AZ-DF-03", "AI", "ai_services", "Defender for AI services",
-          "It alerts on jailbreak attempts, leaked credentials and data exfiltration through AI apps."))
+          "It alerts on jailbreak attempts, leaked credentials and data exfiltration through AI apps."),
+         ("AZ-DF-04", "VirtualMachines", "vms", "Defender for Servers",
+          "It adds endpoint protection, vulnerability scanning and alerts for attacks on VMs."),
+         ("AZ-DF-05", "SqlServers", "sql_servers", "Defender for Azure SQL",
+          "It alerts on SQL injection, password guessing and unusual access, and scans for weak settings."))
 
 
 def defender_findings(az):
@@ -236,6 +380,10 @@ def azure_findings(az, now=None):
     out = storage_findings(az.get("storage", []))
     out += vault_findings(az.get("key_vaults", []), now)
     out += ai_findings(az.get("ai_services", []))
+    if "network" in az:                   # phase 2; snapshots from phase 1 don't have these
+        out += network_findings(az["network"])
+        out += vm_findings(az.get("vms", []))
+        out += sql_findings(az.get("sql_servers", []))
     out += defender_findings(az)
     for f in out:
         if f.id in ITEM_LABELS:

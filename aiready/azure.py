@@ -1,6 +1,7 @@
 """
-Read-only Azure scan, phase 1: storage accounts, Key Vault, Azure AI services
-and Defender for Cloud plans.
+Read-only Azure scan. Phase 1: storage accounts, Key Vault, Azure AI services
+and Defender for Cloud plans. Phase 2: network security groups, virtual
+machines and Azure SQL.
 
 Signs in as a user who holds the Reader role on each subscription. It reads
 settings only: never data, keys, connection strings or secret values. Key Vault
@@ -103,7 +104,7 @@ def _section(fn):
 
 def _query(kind):
     return (f"resources | where type =~ '{kind}' "
-            "| project id, name, kind, resourceGroup, subscriptionId, properties")
+            "| project id, name, kind, sku, resourceGroup, subscriptionId, properties")
 
 
 def _open_network(p):
@@ -196,6 +197,160 @@ def summarize_ai(r, subs, arm):
     return account
 
 
+# ---------- network and virtual machines ----------
+
+INTERNET = {"*", "0.0.0.0/0", "internet", "any", "::/0"}
+MGMT_PORTS = (22, 3389, 5985, 5986)                  # SSH, RDP, WinRM
+DATA_PORTS = (445, 1433, 3306, 5432, 6379, 9200, 27017)   # SMB, SQL Server, MySQL, Postgres, Redis, Elastic, Mongo
+NO_NSG_SUBNETS = {"gatewaysubnet", "azurefirewallsubnet", "azurefirewallmanagementsubnet",
+                  "azurebastionsubnet", "routeserversubnet"}   # Azure manages or forbids NSGs on these
+
+
+def _lid(value):
+    """ARM ids are case-insensitive: compare them in lower case."""
+    return (value or "").lower()
+
+
+def _ref(obj):
+    return _lid((obj or {}).get("id"))
+
+
+def _list(props, one, many):
+    return [v for v in [props.get(one), *(props.get(many) or [])] if v not in (None, "")]
+
+
+def _covers(port_range, port):
+    if port_range == "*":
+        return True
+    lo, _, hi = str(port_range).partition("-")
+    try:
+        return int(lo) <= port <= int(hi or lo)
+    except ValueError:
+        return False
+
+
+def first_internet_rule(rules, port):
+    """The rule that decides internet traffic to this TCP port: lowest priority number wins."""
+    matching = []
+    for r in rules:
+        p = r.get("properties") or {}
+        if (p.get("direction") == "Inbound" and str(p.get("protocol", "*")).lower() in ("*", "tcp")
+                and any(str(s).lower() in INTERNET for s in _list(p, "sourceAddressPrefix", "sourceAddressPrefixes"))
+                and any(_covers(pr, port) for pr in _list(p, "destinationPortRange", "destinationPortRanges"))):
+            matching.append((p.get("priority", 65000), p.get("access"), r.get("name")))
+    if not matching:
+        return None                  # the default rules deny inbound internet traffic
+    _, access, name = min(matching)
+    return name if access == "Allow" else None
+
+
+def summarize_nsg(r, subs):
+    rules = (r.get("properties") or {}).get("securityRules") or []
+    open_ports = {}
+    for port in MGMT_PORTS + DATA_PORTS:
+        name = first_internet_rule(rules, port)
+        if name:
+            open_ports[str(port)] = name
+    return {**_base(r, subs), "id": _lid(r.get("id")), "open_ports": open_ports}
+
+
+def subnets_without_nsg(vnets, subs):
+    out, nsg_of = [], {}
+    for v in vnets:
+        for sn in (v.get("properties") or {}).get("subnets") or []:
+            nsg = _ref((sn.get("properties") or {}).get("networkSecurityGroup"))
+            nsg_of[_lid(sn.get("id"))] = nsg
+            if not nsg and _lid(sn.get("name")) not in NO_NSG_SUBNETS:
+                out.append(f"{v.get('resourceGroup')}/{v.get('name')}/{sn.get('name')}")
+    return out, nsg_of
+
+
+def vm_exposure(vm_id, nics, nsg_open, subnet_nsg, public_ips):
+    """Ports reachable from the internet, and whether the VM has a public IP at all."""
+    exposed, has_public = set(), False
+    for nic in nics.get(vm_id, []):
+        p = nic.get("properties") or {}
+        nic_nsg = _ref(p.get("networkSecurityGroup"))
+        for ipc in p.get("ipConfigurations") or []:
+            ip = (ipc.get("properties") or {})
+            pip = _ref(ip.get("publicIPAddress"))
+            if not pip:
+                continue
+            has_public = True
+            nsgs = [n for n in (nic_nsg, subnet_nsg.get(_ref(ip.get("subnet")))) if n]
+            for port in MGMT_PORTS:
+                if nsgs:
+                    # Traffic must pass every NSG on its path; an unknown NSG counts as closed.
+                    if all(str(port) in nsg_open.get(n, {}) for n in nsgs):
+                        exposed.add(port)
+                elif public_ips.get(pip, "basic") == "basic":
+                    exposed.add(port)          # Basic public IPs are open with no NSG; Standard ones are closed
+    return sorted(exposed), has_public
+
+
+def collect_network(arm, ids, names):
+    nsgs = [summarize_nsg(r, names) for r in arm.query(_query("microsoft.network/networksecuritygroups"), ids)]
+    bare, subnet_nsg = subnets_without_nsg(list(arm.query(_query("microsoft.network/virtualnetworks"), ids)), names)
+    return {"nsgs": nsgs, "subnets_without_nsg": bare}, subnet_nsg
+
+
+def collect_vms(arm, ids, names, nsgs, subnet_nsg):
+    nics = {}
+    for n in arm.query(_query("microsoft.network/networkinterfaces"), ids):
+        vm = _ref((n.get("properties") or {}).get("virtualMachine"))
+        if vm:
+            nics.setdefault(vm, []).append(n)
+    public_ips = {_lid(r.get("id")): _lid((r.get("sku") or {}).get("name") or "basic")
+                  for r in arm.query(_query("microsoft.network/publicipaddresses"), ids)}
+    nsg_open = {n["id"]: n["open_ports"] for n in nsgs}
+    out = []
+    for r in arm.query(_query("microsoft.compute/virtualmachines"), ids):
+        p = r.get("properties") or {}
+        sec = p.get("securityProfile") or {}
+        exposed, public = vm_exposure(_lid(r.get("id")), nics, nsg_open, subnet_nsg, public_ips)
+        out.append({**_base(r, subs=names),
+                    "os": ((p.get("storageProfile") or {}).get("osDisk") or {}).get("osType"),
+                    "public_ip": public, "exposed_ports": exposed,
+                    "trusted_launch": sec.get("securityType") in ("TrustedLaunch", "ConfidentialVM"),
+                    "encryption_at_host": sec.get("encryptionAtHost") is True})
+    return out
+
+
+# ---------- Azure SQL ----------
+
+SQL_API = "2021-11-01"
+MAX_DATABASES = 100
+
+
+def sql_details(arm, server_id):
+    rules = list(arm.pages(f"{server_id}/firewallRules", SQL_API))
+    whole = [r.get("name") for r in rules if (r.get("properties") or {}).get("startIpAddress") == "0.0.0.0"
+             and (r.get("properties") or {}).get("endIpAddress") == "255.255.255.255"]
+    azure = any((r.get("properties") or {}).get("startIpAddress") == "0.0.0.0"
+                and (r.get("properties") or {}).get("endIpAddress") == "0.0.0.0" for r in rules)
+    entra = [(a.get("properties") or {}).get("azureADOnlyAuthentication")
+             for a in arm.pages(f"{server_id}/azureADOnlyAuthentications", SQL_API)]
+    audit = (arm.get(f"{server_id}/auditingSettings/default", SQL_API).get("properties") or {}).get("state")
+    no_tde = []
+    for db in arm.pages(f"{server_id}/databases", SQL_API, limit=MAX_DATABASES):
+        if _lid(db.get("name")) == "master":
+            continue
+        tde = list(arm.pages(f"{server_id}/databases/{db.get('name')}/transparentDataEncryption", SQL_API))
+        if any((t.get("properties") or {}).get("state") == "Disabled" for t in tde):
+            no_tde.append(db.get("name"))
+    return {"internet_rules": whole, "azure_services": azure,
+            "other_rules": len(rules) - len(whole) - int(azure),
+            "entra_only": any(entra), "auditing": audit == "Enabled", "databases_without_tde": no_tde}
+
+
+def summarize_sql(r, subs, arm):
+    p = r.get("properties") or {}
+    server = {**_base(r, subs), "public_access": p.get("publicNetworkAccess") != "Disabled",
+              "min_tls": p.get("minimalTlsVersion") or "None"}
+    server["details"] = _section(lambda: sql_details(arm, r["id"]))
+    return server
+
+
 # ---------- Defender for Cloud ----------
 
 def defender(arm, sub):
@@ -223,5 +378,16 @@ def collect_azure(arm, now=None):
                                           for r in arm.query(_query("microsoft.keyvault/vaults"), ids)])
     out["ai_services"] = _section(lambda: [summarize_ai(r, names, arm)
                                            for r in arm.query(_query("microsoft.cognitiveservices/accounts"), ids)])
+    subnet_nsg = {}
+
+    def network():
+        nonlocal subnet_nsg
+        result, subnet_nsg = collect_network(arm, ids, names)
+        return result
+    out["network"] = _section(network)
+    nsgs = out["network"]["nsgs"] if "error" not in out["network"] else []
+    out["vms"] = _section(lambda: collect_vms(arm, ids, names, nsgs, subnet_nsg))
+    out["sql_servers"] = _section(lambda: [summarize_sql(r, names, arm)
+                                           for r in arm.query(_query("microsoft.sql/servers"), ids)])
     out["defender"] = [defender(arm, s) for s in subs]
     return out

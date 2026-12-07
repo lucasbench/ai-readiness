@@ -23,6 +23,16 @@ BROAD_SCOPES = {"Files.Read.All", "Files.ReadWrite.All", "Sites.Read.All", "Site
                 "Sites.FullControl.All", "Mail.Read", "Mail.ReadWrite", "Notes.Read.All",
                 "Notes.ReadWrite.All", "Chat.Read", "Chat.ReadWrite", "ChannelMessage.Read.All"}
 EVERYONE_NAMES = ("everyone except external users", "everyone")
+MS_GRAPH_APP = "00000003-0000-0000-c000-000000000000"
+PHISH_RESISTANT = "00000000-0000-0000-0000-000000000004"   # built-in authentication strength
+# Application permissions (no signed-in user) that let an app make itself or anyone an admin.
+ESCALATION_ROLES = {"RoleManagement.ReadWrite.Directory", "AppRoleAssignment.ReadWrite.All",
+                    "Application.ReadWrite.All", "Directory.ReadWrite.All"}
+# Application permissions that read or change everyone's data.
+DATA_ROLES = {"Mail.Read", "Mail.ReadWrite", "Mail.Send", "Files.Read.All", "Files.ReadWrite.All",
+              "Sites.Read.All", "Sites.ReadWrite.All", "Sites.FullControl.All", "Chat.Read.All",
+              "ChannelMessage.Read.All", "Notes.Read.All", "User.ReadWrite.All", "Group.ReadWrite.All"}
+LONG_SECRET_DAYS = 366
 
 SCOPES = ["Policy.Read.All", "RoleManagement.Read.Directory", "User.Read.All",
           "AuditLog.Read.All", "Directory.Read.All", "Reports.Read.All",
@@ -51,12 +61,17 @@ def summarize_ca_policy(p):
     grant = p.get("grantControls") or {}
     controls = grant.get("builtInControls") or []
     client_types = cond.get("clientAppTypes") or []
+    strength = (grant.get("authenticationStrength") or {}).get("id")
     return {
         "name": p.get("displayName"),
         "state": p.get("state"),
         "all_users": "All" in users,
+        "admin_roles": bool((cond.get("users") or {}).get("includeRoles")),
         "requires_mfa": "mfa" in controls or bool(grant.get("authenticationStrength")),
+        "phish_resistant": strength == PHISH_RESISTANT,
         "blocks_legacy": "block" in controls and bool({"exchangeActiveSync", "other"} & set(client_types)),
+        "sign_in_risk": bool(cond.get("signInRiskLevels")),
+        "user_risk": bool(cond.get("userRiskLevels")),
     }
 
 
@@ -118,6 +133,22 @@ def collect_identity(g, now):
 
     pol = _section(g.get, "/policies/authorizationPolicy")
     out["user_consent"] = pol if "error" in pol else consent_mode(pol)
+
+    # Phase 4 (SC-500 chapter 1): sign-in methods, PIM and risk policies.
+    def methods():
+        p = g.get("/policies/authenticationMethodsPolicy")
+        return {"enabled": sorted(c.get("id") for c in p.get("authenticationMethodConfigurations") or []
+                                  if c.get("state") == "enabled"),
+                "migration": p.get("policyMigrationState")}
+    out["auth_methods"] = _section(methods)
+    out["eligible_global_admins"] = _section(lambda: sum(1 for _ in g.pages(
+        "/roleManagement/directory/roleEligibilitySchedules",
+        params={"$filter": f"roleDefinitionId eq '{GLOBAL_ADMIN_TEMPLATE}'"})))   # needs Entra ID P2
+
+    def p2():
+        return any(sp.get("servicePlanName") == "AAD_PREMIUM_P2" and sku.get("capabilityStatus") == "Enabled"
+                   for sku in g.pages("/subscribedSkus") for sp in sku.get("servicePlans") or [])
+    out["has_p2"] = _section(p2)
     return out
 
 
@@ -214,7 +245,7 @@ def is_ai_app(name, publisher=""):
     return any(k in text for k in AI_KEYWORDS)
 
 
-def collect_apps(g):
+def collect_apps(g, now=None):
     grants = list(g.pages("/oauth2PermissionGrants"))
     by_client = {}
     for gr in grants:
@@ -242,7 +273,52 @@ def collect_apps(g):
         elif row["broad_scopes"]:
             broad.append(row)
     key = lambda r: (r["name"] or "").lower()
-    return {"ai_apps": sorted(ai, key=key), "broad_data_apps": sorted(broad, key=key)}
+    return {"ai_apps": sorted(ai, key=key), "broad_data_apps": sorted(broad, key=key),
+            "app_permissions": _section(collect_app_permissions, g),
+            "app_secrets": _section(collect_app_secrets, g, now)}
+
+
+def collect_app_permissions(g):
+    """Apps holding Microsoft Graph application permissions: they act with no signed-in user."""
+    graph_sp = next(iter(g.pages("/servicePrincipals", params={"$filter": f"appId eq '{MS_GRAPH_APP}'",
+                                                               "$select": "id,appRoles"})), None)
+    if not graph_sp:
+        return []
+    names = {r.get("id"): r.get("value") for r in graph_sp.get("appRoles") or []}
+    by_app = {}
+    for a in g.pages(f"/servicePrincipals/{graph_sp['id']}/appRoleAssignedTo"):
+        role = names.get(a.get("appRoleId"))
+        if role in ESCALATION_ROLES | DATA_ROLES:
+            by_app.setdefault(a.get("principalId"), set()).add(role)
+    out = []
+    for principal, roles in by_app.items():
+        try:
+            sp = g.get(f"/servicePrincipals/{principal}",
+                       params={"$select": "displayName,appOwnerOrganizationId,publisherName,servicePrincipalType"})
+        except GraphError:
+            continue
+        if sp.get("appOwnerOrganizationId") == MICROSOFT_TENANT:
+            continue
+        out.append({"name": sp.get("displayName"), "publisher": sp.get("publisherName"),
+                    "type": sp.get("servicePrincipalType"), "roles": sorted(roles),
+                    "escalation": sorted(roles & ESCALATION_ROLES),
+                    "ai": is_ai_app(sp.get("displayName") or "", sp.get("publisherName") or "")})
+    return sorted(out, key=lambda r: (r["name"] or "").lower())
+
+
+def collect_app_secrets(g, now=None):
+    """App registrations whose client secrets live longer than a year. Dates only, never values."""
+    now = now or datetime.now(timezone.utc)
+    out = []
+    for app in g.pages("/applications", params={"$select": "displayName,passwordCredentials"}):
+        long_lived = 0
+        for c in app.get("passwordCredentials") or []:
+            start, end = _parse_time(c.get("startDateTime")), _parse_time(c.get("endDateTime"))
+            if start and end and end > now and (end - start).days > LONG_SECRET_DAYS:
+                long_lived += 1
+        if long_lived:
+            out.append({"name": app.get("displayName"), "long_lived": long_lived})
+    return sorted(out, key=lambda r: (r["name"] or "").lower())
 
 
 # ---------- whole snapshot ----------
@@ -262,5 +338,5 @@ def collect(g, max_sites=200, max_items=5000, now=None, log=print):
         "identity": identity,
         "sharing": sharing,
         "labels": collect_labels(g),
-        "apps": _section(collect_apps, g),
+        "apps": _section(collect_apps, g, now),
     }

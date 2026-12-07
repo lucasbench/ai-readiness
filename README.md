@@ -92,10 +92,10 @@ Deploy it only in a lab subscription and tear it down the same day.
 
 | Area | Checks |
 |---|---|
-| Identity | MFA enforced for all users, MFA registration, legacy sign-in blocked, global admin count, stale guests |
+| Identity | MFA enforced for all users, MFA registration, legacy sign-in blocked, global admin count, stale guests, SMS/voice codes allowed, phishing-resistant MFA for admins, permanent global admins with no PIM (P2 only), risk-based policies missing when P2 is licensed |
 | Sharing | Tenant "Anyone" setting, Anyone links, company-wide links, items shared with "Everyone" groups |
 | Data protection | Sensitivity labels published |
-| AI apps | User consent setting, AI apps with delegated access, other apps with broad file or mail access |
+| AI apps | User consent setting, AI apps with delegated access, other apps with broad file or mail access, apps with application permissions that can make themselves admin or read everyone's mail/files/chats, app registrations with secrets valid over a year |
 | Azure storage (`--azure`) | Account keys (Shared Key) allowed, anonymous blob access, open to all networks, TLS below 1.2, HTTP allowed |
 | Key Vault (`--azure`) | Soft delete, purge protection, access policies vs Azure RBAC, open to all networks, expired or never-expiring secrets and keys (dates only, never values) |
 | Azure AI (`--azure`) | Azure OpenAI / AI services accepting API keys, open to all networks, model deployments with Prompt Shields off |
@@ -120,9 +120,12 @@ report doesn't claim SC-500 or any other compliance.
 - **Site-level "Everyone except external users":** this membership isn't
   read yet, only item-level grants. Use SharePoint's data access governance
   reports for site level.
-- **AI apps:** detection is by name keywords, and only delegated grants are
-  covered. Application-permission grants and AI websites used in a browser
-  aren't seen (the latter needs Defender for Cloud Apps).
+- **AI apps:** detection is by name keywords. Microsoft Graph application
+  permissions are covered; application permissions on other APIs (such as
+  Exchange or SharePoint's own) and AI websites used in a browser aren't seen
+  (the latter needs Defender for Cloud Apps).
+- **Entra Agent ID** (agent identities) isn't checked yet: its API is still in
+  preview.
 - **Real tenants:** the prototype has been tested only against fake Graph
   responses, not a live tenant yet. The Azure checks have been tested only
   against fake Azure Resource Manager responses.

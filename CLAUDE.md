@@ -107,6 +107,16 @@ the product.
   Sentinel onboarding and connectors, retention, Entra sign-in/audit log export).
   Tests: `tests/test_azure_phase3.py`. "Microsoft Sentinel" here is Microsoft's
   SIEM, unrelated to the user's Sentinel trading project.
+- **Entra checks, phase 4 (added 2026-12-07):** in `collect.py` / `rules.py`:
+  SMS/Voice enabled (ID-07), no phishing-resistant MFA policy for admins (ID-08),
+  all global admins permanent when PIM is readable (ID-09, quiet without P2), P2
+  licensed but no risk policies (ID-10), Graph application permissions that
+  escalate (APP-05) or read everyone's data (APP-06), secrets valid > 1 year
+  (APP-07). No new Graph scopes. Older snapshots skip these (marker:
+  `identity.auth_methods`). Tests: `tests/test_entra.py`.
+- **Lab:** private repo `lucasbench/sc500-lab` (local folder `C:/Users/miche/sc500-lab`):
+  the user's SC-500 runbook and lab-as-code, plus `scan-target/` (deliberately
+  weak resources, expected findings, `check_scan.py`). Not deployed yet.
 - **GitHub checks:** `.github/workflows/checks.yml` runs pytest and the node tests,
   offline, with no credentials.
 - **Planning doc:** the "AI Hardening for Small Businesses" Claude doc at

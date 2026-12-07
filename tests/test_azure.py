@@ -64,7 +64,11 @@ class FakeArmSession:
         self.calls.append((method, url))
         if method == "POST":
             assert url == RESOURCE_GRAPH
-            rows = next(v for k, v in self.graph_rows.items() if k in json["query"])
+            q = json["query"]
+            rows = (self.graph_rows.get("in~", []) if "in~" in q        # the multi-type query
+                    else next((v for k, v in self.graph_rows.items() if k in q), []))
+            if rows is None:                              # a query the account may not run
+                return FakeResponse(403, {"error": {"message": "AuthorizationFailed"}})
             start = int(json["options"].get("$skipToken") or 0)
             body = {"data": rows[start:start + self.page_size]}
             if start + self.page_size < len(rows):

@@ -29,7 +29,8 @@ class Finding:
 ITEM_LABELS = {"ID-02": "User without MFA", "ID-04": "Global admin", "ID-06": "Stale guest",
                "SH-02": "Shared with Anyone", "SH-03": "Company-wide link",
                "SH-04": "Shared with Everyone", "APP-02": "AI app with data access",
-               "APP-03": "App with broad data access"}
+               "APP-03": "App with broad data access", "APP-05": "App that can make itself admin",
+               "APP-06": "App reading everyone's data without a user", "APP-07": "App with a long-lived secret"}
 
 
 def _err(section):
@@ -130,6 +131,59 @@ def identity_findings(idn):
             "APP-01", "low", "AI apps", "Users can consent to low-risk apps",
             "Reasonable, but some AI tools still get in this way.",
             ["Consider requiring admin approval for all apps, using the admin consent workflow."]))
+    if "auth_methods" in idn:                 # phase 4; older snapshots don't have these
+        out += entra_findings(idn, [] if _err(idn.get("ca_policies")) else idn["ca_policies"],
+                              None if _err(admins) else admins)
+    return out
+
+
+def entra_findings(idn, ca, admins):
+    out = []
+    enabled = [p for p in ca if p.get("state") == "enabled"]
+    methods = idn["auth_methods"]
+    if _err(methods):
+        out.append(not_checked("ID-07x", "Identity", "sign-in methods policy", methods))
+    else:
+        weak = [m for m in methods["enabled"] if m in ("Sms", "Voice")]
+        if weak:
+            out.append(Finding(
+                "ID-07", "low", "Identity", f"{' and '.join(weak)} sign-in codes are allowed",
+                "Codes sent by text or phone call can be stolen by SIM swapping or phished in real time, "
+                "so they are the weakest kind of MFA.",
+                ["Move users to the Microsoft Authenticator app or passkeys, then disable SMS and Voice in "
+                 "Entra ID > Authentication methods > Policies.",
+                 "Run a registration campaign first so nobody is left without a method."]
+                + (["The tenant hasn't finished moving off the legacy MFA settings; check those too."]
+                   if methods.get("migration") not in (None, "migrationComplete") else [])))
+    if not _err(idn.get("ca_policies")) and not any(
+            p.get("phish_resistant") and (p.get("admin_roles") or p.get("all_users")) for p in enabled):
+        out.append(Finding(
+            "ID-08", "medium", "Identity", "Admins aren't required to use phishing-resistant MFA",
+            "Attackers now steal sign-ins through fake login pages that pass ordinary MFA through. "
+            "Passkeys and security keys can't be phished that way, and admin accounts are the target.",
+            ["Give each admin a passkey (Microsoft Authenticator) or a FIDO2 security key.",
+             "Create a Conditional Access policy for the admin roles with the 'Phishing-resistant MFA' "
+             "authentication strength. Start in report-only mode and exclude a break-glass account."]))
+    eligible = idn.get("eligible_global_admins")
+    # Without Entra ID P2 the eligibility list fails; that is common for small offices, so stay quiet.
+    if isinstance(eligible, int) and eligible == 0 and admins and len(admins) >= 2:
+        out.append(Finding(
+            "ID-09", "low", "Identity", "Every global admin is permanent (PIM isn't used)",
+            "A permanent admin is an admin even while asleep or phished. With PIM, admin rights switch "
+            "on for an hour when needed, with MFA and a reason.",
+            ["Make the global admins 'eligible' in Privileged Identity Management instead of active.",
+             "Keep one permanent break-glass account, stored offline."], admins))
+    if idn.get("has_p2") is True:
+        missing = [k for k, label in (("sign_in_risk", "risky sign-ins"), ("user_risk", "risky users"))
+                   if not any(p.get(k) for p in enabled)]
+        if missing:
+            out.append(Finding(
+                "ID-10", "medium", "Identity", "Entra ID P2 is licensed but risk-based sign-in rules aren't used",
+                "P2 detects leaked passwords and impossible-travel sign-ins. Without a Conditional Access "
+                "policy that acts on them, those detections only produce a report nobody reads.",
+                ["Add Conditional Access policies: require MFA for medium or high sign-in risk, and a "
+                 "secure password change for high user risk. Start in report-only mode."],
+                [f"No policy for {('risky sign-ins' if m == 'sign_in_risk' else 'risky users')}" for m in missing]))
     return out
 
 
@@ -227,7 +281,50 @@ def app_findings(apps):
             "Broad permissions like Files.Read.All let an app read far more than one user's data.",
             ["Check each app is still used and needs that permission; remove the rest."],
             [_app(a) for a in apps["broad_data_apps"]], [a["name"] for a in apps["broad_data_apps"]]))
+    perms = apps.get("app_permissions")
+    if _err(perms):
+        out.append(not_checked("APP-05x", "AI apps", "apps' application permissions", perms))
+    elif perms:
+        esc = [a for a in perms if a["escalation"]]
+        data = [a for a in perms if not a["escalation"]]
+        if esc:
+            out.append(Finding(
+                "APP-05", "high", "AI apps", f"{len(esc)} apps can make themselves or anyone an admin",
+                "These apps hold permissions that let them change roles or grant themselves more access, "
+                "with no signed-in user. Whoever holds the app's secret effectively owns the tenant.",
+                ["Check each app is yours and still needed; remove the permission in Entra ID > "
+                 "Enterprise apps > Permissions, or delete the app.",
+                 "If it truly needs it, give it a certificate or federated credential instead of a secret, "
+                 "and an owner who reviews it."],
+                [_perm(a) for a in esc], [a["name"] for a in esc]))
+        if data:
+            out.append(Finding(
+                "APP-06", "high" if any(a["ai"] for a in data) else "medium", "AI apps",
+                f"{len(data)} apps can read everyone's mail, files or chats without a user",
+                "Application permissions aren't limited to one person: the app reads the whole company's "
+                "data, and no user ever sees a consent prompt for it.",
+                ["Check each app still needs company-wide access. For mail, limit it to the mailboxes it "
+                 "needs with an Exchange application access policy or RBAC for Applications.",
+                 "Remove permissions it doesn't use."],
+                [_perm(a) for a in data], [a["name"] for a in data]))
+    secrets = apps.get("app_secrets")
+    if _err(secrets):
+        out.append(not_checked("APP-07x", "AI apps", "app registration secrets", secrets))
+    elif secrets:
+        out.append(Finding(
+            "APP-07", "low", "AI apps", f"{len(secrets)} app registrations have secrets valid for over a year",
+            "A client secret is a password for an app. Long-lived ones end up in code and config files "
+            "and keep working long after anyone remembers them.",
+            ["Use a certificate, a managed identity or a federated credential instead.",
+             "If a secret is unavoidable, set it to expire in 6 months or less and store it in Key Vault."],
+            [f"{a['name']} ({a['long_lived']} secret{'s' if a['long_lived'] != 1 else ''})" for a in secrets],
+            [a["name"] for a in secrets]))
     return out
+
+
+def _perm(a):
+    kind = "managed identity" if a.get("type") == "ManagedIdentity" else ("AI app" if a.get("ai") else "app")
+    return f"{a['name']} ({kind}): {', '.join(a['roles'])}"
 
 
 def _app(a):

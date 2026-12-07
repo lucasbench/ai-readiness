@@ -77,14 +77,20 @@ def render(snapshot, findings, changes=None, printable=False):
              "break into, or that saves everything on screen, puts all of it at risk.")
     checked = ""
     if has_m365:
-        checked += ("<li>Sign-in security: MFA, legacy sign-in, admin accounts, guests</li>"
+        checked += ("<li>Sign-in security: MFA, legacy sign-in, SMS and voice codes, phishing-resistant MFA "
+                    "for admins, admin accounts and PIM, risk-based policies, guests</li>"
                     "<li>File sharing: Anyone links, company-wide links, items shared with Everyone groups</li>"
                     "<li>Data protection: sensitivity labels</li>"
-                    "<li>Third-party and AI apps with access to company data</li>")
+                    "<li>Third-party and AI apps with access to company data, including apps that act "
+                    "without a user, and long-lived app secrets</li>")
     if "azure" in snapshot:
         checked += ("<li>Azure (read-only): storage accounts (account keys, anonymous access, network, TLS), "
                     "Key Vault (soft delete, purge protection, access model, network, expiry dates), "
-                    "Azure AI services (API keys, network, Prompt Shields) and Defender for Cloud plans</li>")
+                    "Azure AI services (API keys, network, Prompt Shields), network security groups, virtual machines "
+                    "(remote access, public IPs, Trusted launch, encryption at host), Azure SQL (firewall, "
+                    "sign-in, auditing, TLS, TDE), governance (owners, PIM, Azure Policy, delete locks), backup vaults, "
+                    "App Service, container registries, AKS, security logging (Microsoft Sentinel, retention, "
+                    "where sign-in and activity logs go) and Defender for Cloud plans</li>")
     device_html = ""
     if devices:
         checked += ("<li>Windows PCs (Check-MyPC): updates, antivirus, firewall, exposed services, "

@@ -68,6 +68,21 @@ again next month and the report shows what's new and what's fixed.
 check" instead of failing. For example, guest sign-in activity needs
 Entra ID P1.
 
+### Add Azure (optional)
+
+Add `--azure` to also check the tenant's Azure subscriptions, read-only:
+
+1. In the same app registration, add the delegated permission **Azure Service
+   Management > `user_impersonation`** and grant admin consent.
+2. Give the account you sign in with the **Reader** role on each subscription
+   (and nothing higher, ideally).
+3. Run `scan ... --azure`, or put `"azure": true` in `aiready.local.json` for
+   `aiready run`. If the app has consent, the same sign-in covers Azure;
+   otherwise you're asked for a second code.
+
+No subscriptions found is a note, not a problem: most small offices that only
+use Microsoft 365 have none.
+
 ## What it checks (v0.1)
 
 | Area | Checks |
@@ -76,6 +91,14 @@ Entra ID P1.
 | Sharing | Tenant "Anyone" setting, Anyone links, company-wide links, items shared with "Everyone" groups |
 | Data protection | Sensitivity labels published |
 | AI apps | User consent setting, AI apps with delegated access, other apps with broad file or mail access |
+| Azure storage (`--azure`) | Account keys (Shared Key) allowed, anonymous blob access, open to all networks, TLS below 1.2, HTTP allowed |
+| Key Vault (`--azure`) | Soft delete, purge protection, access policies vs Azure RBAC, open to all networks, expired or never-expiring secrets and keys (dates only, never values) |
+| Azure AI (`--azure`) | Azure OpenAI / AI services accepting API keys, open to all networks, model deployments with Prompt Shields off |
+| Defender for Cloud (`--azure`) | Defender for Storage, Key Vault and AI services off where those resources exist; secure score as a note |
+
+The Azure checks are phase 1 of covering the SC-500 exam topics (network, SQL,
+VMs, governance, app platform, Sentinel and more Entra checks come next). The
+report doesn't claim SC-500 or any other compliance.
 
 ## Known limits
 
@@ -89,7 +112,11 @@ Entra ID P1.
   covered. Application-permission grants and AI websites used in a browser
   aren't seen (the latter needs Defender for Cloud Apps).
 - **Real tenants:** the prototype has been tested only against fake Graph
-  responses, not a live tenant yet.
+  responses, not a live tenant yet. The Azure checks have been tested only
+  against fake Azure Resource Manager responses.
+- **Azure:** Key Vault certificates aren't listed (only secrets and keys).
+  Prompt Shields is reported only when the deployment's content filter is
+  listed; deployments on a built-in filter the API doesn't return are skipped.
 
 ## Data handling
 
@@ -132,6 +159,8 @@ text, for the agent). To include a tenant, create `aiready.local.json`
 ```json
 {"tenant": "yourtenant.onmicrosoft.com", "client_id": "<application id>", "label": "Office PC"}
 ```
+
+Add `"azure": true` to include the Azure checks (see "Add Azure" above).
 
 The console's **Run full check** button runs this command. Asking the agent
 for fixes is a separate, opt-in button there.

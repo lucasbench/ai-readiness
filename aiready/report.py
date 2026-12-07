@@ -81,6 +81,10 @@ def render(snapshot, findings, changes=None, printable=False):
                     "<li>File sharing: Anyone links, company-wide links, items shared with Everyone groups</li>"
                     "<li>Data protection: sensitivity labels</li>"
                     "<li>Third-party and AI apps with access to company data</li>")
+    if "azure" in snapshot:
+        checked += ("<li>Azure (read-only): storage accounts (account keys, anonymous access, network, TLS), "
+                    "Key Vault (soft delete, purge protection, access model, network, expiry dates), "
+                    "Azure AI services (API keys, network, Prompt Shields) and Defender for Cloud plans</li>")
     device_html = ""
     if devices:
         checked += ("<li>Windows PCs (Check-MyPC): updates, antivirus, firewall, exposed services, "

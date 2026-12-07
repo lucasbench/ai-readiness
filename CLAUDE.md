@@ -85,6 +85,14 @@ the product.
   reject / later for each proposal (decisions saved in the artifact's database:
   proposal number and title only, never proposal text). After editing it, copy it
   to a folder the session can read and republish the artifact.
+- **Azure checks, phase 1 (added 2026-12-07):** `aiready/azure.py` (read-only ARM
+  client: GETs plus Resource Graph queries only, token never sent outside
+  management.azure.com; collects storage, Key Vault, Azure AI and Defender plans)
+  and `aiready/azure_rules.py` (findings `AZ-*`). Opt-in with `--azure` or
+  `"azure": true`; needs Azure Service Management `user_impersonation` + Reader.
+  Key Vault items: names, enabled flag and expiry only, never values. Tests:
+  `tests/test_azure.py` (fake ARM). Next phases follow the SC-500 study book:
+  network/SQL/VMs, then governance/app platform/Sentinel, then Entra additions.
 - **GitHub checks:** `.github/workflows/checks.yml` runs pytest and the node tests,
   offline, with no credentials.
 - **Planning doc:** the "AI Hardening for Small Businesses" Claude doc at

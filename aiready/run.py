@@ -31,7 +31,10 @@ def load_config(path=CONFIG):
     if not Path(path).is_file():
         return {}
     data = json.loads(Path(path).read_text(encoding="utf-8"))
-    return {k: data[k] for k in ("tenant", "client_id", "label") if isinstance(data.get(k), str) and data[k]}
+    out = {k: data[k] for k in ("tenant", "client_id", "label") if isinstance(data.get(k), str) and data[k]}
+    if data.get("azure") is True:
+        out["azure"] = True
+    return out
 
 
 def check_this_pc(pcs_dir, stamp, label=None, log=print):
@@ -73,8 +76,9 @@ def has_m365(snapshot):
     return any(k in snapshot for k in ("identity", "sharing", "labels", "apps"))
 
 
-def previous_snapshot(snap_dir, current_name, m365):
-    """The latest earlier run of the same kind, so a PCs-only run never shows the tenant as 'fixed'."""
+def previous_snapshot(snap_dir, current_name, m365, azure=False):
+    """The latest earlier run of the same kind, so a PCs-only run never shows the tenant as 'fixed'
+    (and a run without Azure never shows Azure as 'fixed')."""
     for path in sorted(Path(snap_dir).glob("*.json"), reverse=True):
         if path.name >= current_name:
             continue
@@ -82,7 +86,7 @@ def previous_snapshot(snap_dir, current_name, m365):
             snap = json.loads(path.read_text(encoding="utf-8"))
         except ValueError:
             continue
-        if has_m365(snap) == m365:
+        if has_m365(snap) == m365 and ("azure" in snap) == azure:
             return snap
     return None
 
@@ -124,7 +128,7 @@ def render_summary(snapshot, findings, changes=None):
 
 def run_all(tenant=None, client_id=None, label=None, check_pc=True, max_age_days=60,
             pcs_dir=None, snap_dir=None, report_dir=None, now=None, pc_checker=check_this_pc,
-            scanner=None, log=None):
+            scanner=None, log=None, azure=False):
     log = log or (lambda m: print(m, flush=True))
     now = now or datetime.now(timezone.utc)
     stamp = now.strftime("%Y-%m-%d-%H%M%S")
@@ -139,9 +143,9 @@ def run_all(tenant=None, client_id=None, label=None, check_pc=True, max_age_days
     else:
         log("Skipped (--no-pc-check).")
 
-    log("== Step 2 of 3: Microsoft 365 ==")
+    log("== Step 2 of 3: Microsoft 365" + (" and Azure" if azure else "") + " ==")
     if tenant and client_id:
-        snapshot = (scanner or _scan_tenant)(tenant, client_id)
+        snapshot = (scanner or _scan_tenant)(tenant, client_id, **({"azure": True} if azure else {}))
     else:
         log("No tenant set, so this run covers PCs only. To add one, put tenant and client_id in "
             "aiready.local.json.")
@@ -154,7 +158,7 @@ def run_all(tenant=None, client_id=None, label=None, check_pc=True, max_age_days
     if not devices and not has_m365(snapshot):
         raise SystemExit("Nothing to report: no PC results and no tenant scan.")
     snap_path = snap_dir / f"{stamp}.json"
-    previous = previous_snapshot(snap_dir, snap_path.name, has_m365(snapshot))
+    previous = previous_snapshot(snap_dir, snap_path.name, has_m365(snapshot), "azure" in snapshot)
     snap_path.write_text(json.dumps(snapshot, indent=2), encoding="utf-8")
 
     findings = rules.evaluate(snapshot)
@@ -178,9 +182,6 @@ def run_all(tenant=None, client_id=None, label=None, check_pc=True, max_age_days
     return snapshot, findings, latest, summary
 
 
-def _scan_tenant(tenant, client_id):
-    from .cli import device_code_token
-    from .collect import SCOPES, collect
-    from .graph import Graph
-    token = device_code_token(tenant, client_id, SCOPES)
-    return collect(Graph(token))
+def _scan_tenant(tenant, client_id, azure=False):
+    from .cli import scan_tenant
+    return scan_tenant(tenant, client_id, azure=azure)

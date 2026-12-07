@@ -42,11 +42,8 @@ def build_report(snapshot, out_path, previous=None):
     return findings, points, grade
 
 
-def device_code_token(tenant, client_id, scopes):
-    import msal
-    app = msal.PublicClientApplication(client_id,
-                                       authority=f"https://login.microsoftonline.com/{tenant}")
-    flow = app.initiate_device_flow(scopes=[f"https://graph.microsoft.com/{s}" for s in scopes])
+def _device_flow(app, scopes):
+    flow = app.initiate_device_flow(scopes=scopes)
     if "user_code" not in flow:
         raise SystemExit(f"Sign-in could not start: {flow.get('error_description', flow)}")
     print(flow["message"], flush=True)
@@ -56,11 +53,46 @@ def device_code_token(tenant, client_id, scopes):
     return result["access_token"]          # kept in memory only, never written
 
 
-def cmd_scan(args):
+def device_code_tokens(tenant, client_id, scopes, azure=False):
+    """One device-code sign-in for Graph; Azure reuses it when the app has consent, else asks again.
+    Returns (graph_token, azure_token_or_error)."""
+    import msal
+    from .azure import ARM_SCOPE
+    app = msal.PublicClientApplication(client_id,
+                                       authority=f"https://login.microsoftonline.com/{tenant}")
+    graph = _device_flow(app, [f"https://graph.microsoft.com/{s}" for s in scopes])
+    if not azure:
+        return graph, None
+    accounts = app.get_accounts()
+    result = app.acquire_token_silent([ARM_SCOPE], account=accounts[0]) if accounts else None
+    if result and "access_token" in result:
+        return graph, result["access_token"]
+    print("Azure needs its own sign-in (the app may need the Azure Service Management permission):", flush=True)
+    try:
+        return graph, _device_flow(app, [ARM_SCOPE])
+    except SystemExit as error:            # the Microsoft 365 scan still runs
+        return graph, {"error": f"Azure sign-in failed: {error}"}
+
+
+def device_code_token(tenant, client_id, scopes):
+    return device_code_tokens(tenant, client_id, scopes)[0]
+
+
+def scan_tenant(tenant, client_id, azure=False, **limits):
+    """Microsoft 365 scan, plus the Azure scan when asked. Read-only."""
     from .collect import SCOPES, collect
     from .graph import Graph
-    token = device_code_token(args.tenant, args.client_id, SCOPES)
-    snapshot = collect(Graph(token), max_sites=args.max_sites, max_items=args.max_items)
+    graph, arm = device_code_tokens(tenant, client_id, SCOPES, azure)
+    snapshot = collect(Graph(graph), **limits)
+    if azure:
+        from .azure import Arm, collect_azure
+        snapshot["azure"] = ({"subscriptions": arm} if isinstance(arm, dict) else collect_azure(Arm(arm)))
+    return snapshot
+
+
+def cmd_scan(args):
+    snapshot = scan_tenant(args.tenant, args.client_id, azure=args.azure,
+                           max_sites=args.max_sites, max_items=args.max_items)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     stem = snapshot["collected_at"][:10]
@@ -113,7 +145,7 @@ def cmd_run(args):
     cfg = load_config()
     run_all(tenant=args.tenant or cfg.get("tenant"), client_id=args.client_id or cfg.get("client_id"),
             label=args.label or cfg.get("label"), check_pc=not args.no_pc_check,
-            max_age_days=args.max_age_days)
+            max_age_days=args.max_age_days, azure=args.azure or cfg.get("azure", False))
 
 
 def cmd_demo(args):
@@ -209,6 +241,7 @@ def main(argv=None):
     s.add_argument("--out", default="snapshots")
     s.add_argument("--max-sites", type=int, default=200)
     s.add_argument("--max-items", type=int, default=5000, help="per document library")
+    s.add_argument("--azure", action="store_true", help="also scan Azure (needs the Reader role)")
     s.set_defaults(func=cmd_scan)
     r = sub.add_parser("report", help="re-render a report from a saved snapshot")
     r.add_argument("snapshot")
@@ -229,6 +262,7 @@ def main(argv=None):
     a.add_argument("--label", help="name for this PC in the report, e.g. 'Front desk'")
     a.add_argument("--no-pc-check", action="store_true", help="only rebuild the report from pcs/")
     a.add_argument("--max-age-days", type=int, default=60, help="leave out PC results older than this")
+    a.add_argument("--azure", action="store_true", help="also scan Azure (or set \"azure\": true in aiready.local.json)")
     a.set_defaults(func=cmd_run)
     d = sub.add_parser("demo", help="render a sample report from made-up data")
     d.add_argument("--out", default="reports")

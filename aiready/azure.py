@@ -104,6 +104,12 @@ def _section(fn):
         return {"error": str(error)}
 
 
+def _never_set_up(error, *phrases):
+    """A 404 that means the feature was never turned on (an answer), not a missing permission."""
+    text = str(error).lower()
+    return isinstance(error, GraphError) and error.status == 404 and any(p in text for p in phrases)
+
+
 def _query(kind):
     return (f"resources | where type =~ '{kind}' "
             "| project id, name, type, kind, sku, identity, resourceGroup, subscriptionId, properties")
@@ -475,7 +481,13 @@ def summarize_workspace(r, subs, arm):
     ws = {**_base(r, subs), "retention_days": p.get("retentionInDays")}
 
     def sentinel():
-        states = list(arm.pages(f"{r['id']}/providers/Microsoft.SecurityInsights/onboardingStates", SENTINEL_API))
+        try:
+            states = list(arm.pages(f"{r['id']}/providers/Microsoft.SecurityInsights/onboardingStates",
+                                    SENTINEL_API))
+        except GraphError as error:
+            if _never_set_up(error, "sentinel was not found"):
+                return {"on": False}
+            raise
         if not states:
             return {"on": False}
         kinds = sorted({c.get("kind") for c in arm.pages(
@@ -498,9 +510,16 @@ def entra_log_export(arm):
 # ---------- Defender for Cloud ----------
 
 def defender(arm, sub):
-    plans = _section(lambda: {v["name"]: (v.get("properties") or {}).get("pricingTier")
-                              for v in arm.pages(f"/subscriptions/{sub['id']}/providers/Microsoft.Security/pricings",
-                                                 "2024-01-01")})
+    def pricings():
+        try:
+            return {v["name"]: (v.get("properties") or {}).get("pricingTier")
+                    for v in arm.pages(f"/subscriptions/{sub['id']}/providers/Microsoft.Security/pricings",
+                                       "2024-01-01")}
+        except GraphError as error:
+            if _never_set_up(error, "register to microsoft.security", "not registered"):
+                return {}          # Defender for Cloud never set up here: every paid plan is off
+            raise
+    plans = _section(pricings)
     score = _section(lambda: (arm.get(f"/subscriptions/{sub['id']}/providers/Microsoft.Security/secureScores/ascScore",
                                       "2020-01-01").get("properties") or {}).get("score") or {})
     return {"subscription": sub["name"], "subscription_id": sub["id"], "plans": plans, "score": score}

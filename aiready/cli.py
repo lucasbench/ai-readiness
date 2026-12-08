@@ -17,6 +17,7 @@ from pathlib import Path
 from . import rules
 from .devices import load_devices
 from .diff import compare
+from .fixpack import write_fixpack
 from .report import render
 
 HERE = Path(__file__).resolve().parents[1]
@@ -100,8 +101,10 @@ def cmd_scan(args):
     snap_path = out / f"{stem}.json"
     snap_path.write_text(json.dumps(snapshot, indent=2), encoding="utf-8")
     prev = load(previous[-1]) if previous and previous[-1] != snap_path else None
-    _, points, grade = build_report(snapshot, out / f"{stem}-report.html", prev)
-    print(f"Snapshot: {snap_path}\nReport:   {out / (stem + '-report.html')}\nScore {points}/100 ({grade})")
+    findings, points, grade = build_report(snapshot, out / f"{stem}-report.html", prev)
+    fixes = write_fixpack(snapshot, findings, out / f"{stem}-fixpack.md")
+    print(f"Snapshot: {snap_path}\nReport:   {out / (stem + '-report.html')}\nFix pack: {fixes}\n"
+          f"Score {points}/100 ({grade})")
 
 
 def add_devices(snapshot, patterns):
@@ -123,6 +126,14 @@ def cmd_report(args):
     out = args.out or str(Path(args.snapshot).with_suffix("")) + "-report.html"
     _, points, grade = build_report(snapshot, out, previous)
     print(f"Report: {out}\nScore {points}/100 ({grade})")
+
+
+def cmd_fixpack(args):
+    """Commands to fix what a saved snapshot found. Writes text only; runs nothing."""
+    snapshot = load(args.snapshot)
+    out = args.out or str(Path(args.snapshot).with_suffix("")) + "-fixpack.md"
+    write_fixpack(snapshot, rules.evaluate(snapshot), out)
+    print(f"Fix pack: {out}\nReview each fix before running it; nothing has been changed.")
 
 
 def cmd_devices(args):
@@ -249,6 +260,10 @@ def main(argv=None):
     r.add_argument("--out")
     r.add_argument("--devices", nargs="+", help="Check-MyPC JSON files to include (globs allowed)")
     r.set_defaults(func=cmd_report)
+    fx = sub.add_parser("fixpack", help="write the commands to fix a snapshot's findings (runs nothing)")
+    fx.add_argument("snapshot")
+    fx.add_argument("--out", help="default: next to the snapshot, <date>-fixpack.md")
+    fx.set_defaults(func=cmd_fixpack)
     v = sub.add_parser("devices", help="report on Windows PCs from Check-MyPC JSON files (no tenant)")
     v.add_argument("files", nargs="+", help="Check-MyPC JSON files (globs allowed)")
     v.add_argument("--name", help="company name for the report title")

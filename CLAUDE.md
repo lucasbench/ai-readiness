@@ -107,6 +107,13 @@ the product.
   Sentinel onboarding and connectors, retention, Entra sign-in/audit log export).
   Tests: `tests/test_azure_phase3.py`. "Microsoft Sentinel" here is Microsoft's
   SIEM, unrelated to the user's Sentinel trading project.
+- **Fix pack (added 2026-12-08):** `aiready/fixpack.py` turns findings into a
+  Markdown file of Azure CLI commands per resource: check, fix, undo, what can
+  break, cost, irreversible. Written by `scan` (`snapshots/<date>-fixpack.md`),
+  `run` (`reports/latest-fixpack.md`, logged as `FIXPACK:`) and `aiready fixpack
+  <snapshot>`. Findings without a safe command (Entra, SQL firewall, RBAC) fall
+  back to the finding's manual steps. Tests: `tests/test_fixpack.py`. Commands
+  not yet run against live resources: try them on the sc500-lab scan target.
 - **Entra checks, phase 4 (added 2026-12-07):** in `collect.py` / `rules.py`:
   SMS/Voice enabled (ID-07), no phishing-resistant MFA policy for admins (ID-08),
   all global admins permanent when PIM is readable (ID-09, quiet without P2), P2
@@ -145,6 +152,8 @@ cd agent; ..\.venv\Scripts\python.exe factory/run_task.py --client demo-dev --ta
 1. **Read-only, always.** The scanner never writes to a tenant: no POST,
    PATCH, PUT or DELETE. A test enforces this. Any future "fix" feature must
    need explicit per-change human approval, and must be discussed first.
+   The fix pack (`aiready/fixpack.py`, added 2026-12-08 at the user's request)
+   only writes Markdown; nothing in this repo runs its commands. Keep it that way.
 2. **Authorized tenants only.** Scan only a tenant the user owns, or one
    whose owner has given written permission. Never the user's employer's
    tenant or its clients' tenants. The same goes for Check-MyPC: only PCs

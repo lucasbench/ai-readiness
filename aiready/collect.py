@@ -8,6 +8,7 @@ be checked, instead of the whole scan failing.
 The snapshot holds names, paths and counts, never file contents.
 """
 
+import re
 from datetime import datetime, timedelta, timezone
 
 from .graph import BETA, GraphError
@@ -47,10 +48,20 @@ def _section(fn, *args, **kwargs):
         return {"error": str(error)}
 
 
+_FRACTION = re.compile(r"\.(\d+)")
+
+
 def _parse_time(value):
+    """Graph timestamps; Python 3.10 reads at most 6 fraction digits, Graph sends up to 7.
+    An unreadable value counts as unknown rather than stopping the scan."""
     if not value:
         return None
-    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    text = _FRACTION.sub(lambda m: "." + m.group(1)[:6].ljust(6, "0"), value.replace("Z", "+00:00"), count=1)
+    try:
+        parsed = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
 
 # ---------- identity ----------
@@ -245,7 +256,9 @@ def is_ai_app(name, publisher=""):
     return any(k in text for k in AI_KEYWORDS)
 
 
-def collect_apps(g, now=None):
+def collect_apps(g, now=None, self_app=None):
+    """Apps users or admins consented to. self_app is the scanner's own app id: its read
+    permissions were granted for this scan, so it isn't reported as a third-party app."""
     grants = list(g.pages("/oauth2PermissionGrants"))
     by_client = {}
     for gr in grants:
@@ -259,10 +272,12 @@ def collect_apps(g, now=None):
     for client_id, entry in by_client.items():
         try:
             sp = g.get(f"/servicePrincipals/{client_id}",
-                       params={"$select": "displayName,appOwnerOrganizationId,publisherName"})
+                       params={"$select": "appId,displayName,appOwnerOrganizationId,publisherName"})
         except GraphError:
             continue
         if sp.get("appOwnerOrganizationId") == MICROSOFT_TENANT:
+            continue
+        if self_app and sp.get("appId") == self_app:
             continue
         row = {"name": sp.get("displayName"), "publisher": sp.get("publisherName"),
                "scopes": sorted(entry["scopes"]), "tenant_wide": entry["tenant_wide"],
@@ -323,7 +338,7 @@ def collect_app_secrets(g, now=None):
 
 # ---------- whole snapshot ----------
 
-def collect(g, max_sites=200, max_items=5000, now=None, log=print):
+def collect(g, max_sites=200, max_items=5000, now=None, log=print, self_app=None):
     now = now or datetime.now(timezone.utc)
     org = _section(lambda: next(iter(g.pages("/organization")), {}))
     log("identity ...")
@@ -338,5 +353,5 @@ def collect(g, max_sites=200, max_items=5000, now=None, log=print):
         "identity": identity,
         "sharing": sharing,
         "labels": collect_labels(g),
-        "apps": _section(collect_apps, g, now),
+        "apps": _section(collect_apps, g, now, self_app),
     }

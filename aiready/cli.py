@@ -83,7 +83,7 @@ def scan_tenant(tenant, client_id, azure=False, **limits):
     from .collect import SCOPES, collect
     from .graph import Graph
     graph, arm = device_code_tokens(tenant, client_id, SCOPES, azure)
-    snapshot = collect(Graph(graph), **limits)
+    snapshot = collect(Graph(graph), self_app=client_id, **limits)
     if azure:
         from .azure import Arm, collect_azure
         snapshot["azure"] = ({"subscriptions": arm} if isinstance(arm, dict) else collect_azure(Arm(arm)))

@@ -8,6 +8,7 @@ be checked, instead of the whole scan failing.
 The snapshot holds names, paths and counts, never file contents.
 """
 
+import re
 from datetime import datetime, timedelta, timezone
 
 from .graph import BETA, GraphError
@@ -47,10 +48,20 @@ def _section(fn, *args, **kwargs):
         return {"error": str(error)}
 
 
+_FRACTION = re.compile(r"\.(\d+)")
+
+
 def _parse_time(value):
+    """Graph timestamps; Python 3.10 reads at most 6 fraction digits, Graph sends up to 7.
+    An unreadable value counts as unknown rather than stopping the scan."""
     if not value:
         return None
-    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    text = _FRACTION.sub(lambda m: "." + m.group(1)[:6].ljust(6, "0"), value.replace("Z", "+00:00"), count=1)
+    try:
+        parsed = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
 
 # ---------- identity ----------

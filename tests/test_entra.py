@@ -144,3 +144,19 @@ def test_older_snapshots_get_no_phase4_findings():
     for k in ("app_permissions", "app_secrets"):
         del snap["apps"][k]
     assert not {"ID-07", "ID-08", "ID-09", "ID-10", "APP-05", "APP-06", "APP-07"} & by_id(snap).keys()
+
+
+def test_graph_times_with_seven_fraction_digits():
+    # Graph sends 7 fraction digits; Python 3.10's fromisoformat only reads 6 (this crashed a real scan).
+    t = c._parse_time("2025-02-19T22:37:55.8646895+00:00")
+    assert t == datetime(2025, 2, 19, 22, 37, 55, 864689, tzinfo=timezone.utc)
+    assert c._parse_time("2025-02-19T22:37:55.5Z").microsecond == 500000
+    assert c._parse_time("2025-02-19T22:37:55Z").tzinfo is not None
+    assert c._parse_time("not a date") is None and c._parse_time(None) is None
+
+
+def test_long_secret_with_graph_style_dates():
+    snap = tenant(**{"/applications": {"value": [{"displayName": "Real-shaped", "passwordCredentials": [
+        {"startDateTime": "2026-02-19T22:37:55.8646895+00:00", "endDateTime": "2028-02-19T22:37:55.8646895Z"},
+        {"startDateTime": "garbage", "endDateTime": "2099-01-01T00:00:00Z"}]}]}})
+    assert snap["apps"]["app_secrets"] == [{"name": "Real-shaped", "long_lived": 1}]

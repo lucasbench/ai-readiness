@@ -10,11 +10,54 @@ plain-English report a business owner can act on, plus a month-to-month
 has only GET methods (a test enforces this). The access token stays in
 memory and is never written to disk.
 
+## For reviewers: a five-minute tour
+
+**What it is:** a portfolio project. A read-only check of a small firm's Microsoft
+365 tenant, Entra ID, Azure subscriptions and Windows PCs before it turns on AI
+assistants. It writes a scored, plain-English report, shows what changed since
+last month, and adds a fix pack: the commands to fix each finding, with what
+they can break, what they cost and how to undo them.
+
+**Try it with no tenant:** `python -m aiready demo` (sample report) or
+`python -m aiready mock` (the real scanner against a fake company).
+
+**Where to look:**
+
+| | |
+|---|---|
+| Microsoft 365 and Entra ID checks | `aiready/collect.py`, `aiready/rules.py` |
+| Azure checks (about 60, mapped to the SC-500 exam objectives) | `aiready/azure.py`, `aiready/azure_rules.py` |
+| Fix pack | `aiready/fixpack.py` |
+| Tests (100+, fake Graph and Azure APIs, no network) | `tests/` |
+| Lab to test against | [`lucasbench/sc500-lab`](https://github.com/lucasbench/sc500-lab): a deliberately weak Azure resource group and the findings it must produce |
+
+**Design decisions:**
+
+- **Read-only by construction.** The Graph client has only GET; the Azure client
+  allows GET plus one Resource Graph query endpoint, and refuses to send its
+  token to any other host. Tests enforce both.
+- **A missing permission is a note, not a crash.** Each section is collected on its
+  own; anything the account can't read becomes "Couldn't check" in the report.
+- **No data kept.** Snapshots hold names, settings and counts; never file contents,
+  secret values or IP addresses.
+- **A person makes every change.** The fix pack is text and the AI agent only
+  proposes. Both state the risk and the undo for each fix.
+
+**What the first real scan taught me:** the test data passed, but the first scan of
+a live tenant found four bugs: Graph timestamps with 7 fraction digits crashed
+Python 3.10, the scanner flagged its own app registration, and two Azure "404"
+answers meant "turned off" rather than "couldn't check". All four are fixed, with
+tests shaped like the real responses.
+
+**Status:** a prototype. The Azure fix commands follow the CLI's documentation but
+haven't all been run against live resources yet.
+
 ## Everything in this repo
 
 | Part | What it does | Folder |
 |---|---|---|
-| Scan | Read-only Microsoft 365 checks, scored report, monthly "what changed" | `aiready/` |
+| Scan | Read-only Microsoft 365, Entra ID and Azure checks, scored report, monthly "what changed" | `aiready/` |
+| Fix pack | Commands to fix each finding: check, fix, undo, what can break, cost | `aiready/fixpack.py` |
 | PC check | Read-only check of one Windows PC, including AI on the PC | `device/` |
 | One command | PC check + scan + report: `python -m aiready run` | `aiready/run.py` |
 | Agent | Reads the findings and proposes fixes; a person approves each one | `agent/` |
@@ -187,6 +230,30 @@ Add `"azure": true` to include the Azure checks (see "Add Azure" above).
 
 The console's **Run full check** button runs this command. Asking the agent
 for fixes is a separate, opt-in button there.
+
+## Fix pack: commands to fix what it found
+
+Every scan also writes `snapshots\<date>-fixpack.md` (and `aiready run` writes
+`reports\latest-fixpack.md`). For each finding and each resource it names:
+
+- **Check:** a command that shows the current value,
+- **Fix** and **Undo** commands, with the exact resource group, name and subscription,
+- **Can break:** what stops working (for example, apps still using storage account keys),
+- **Costs money** (Defender plans, longer log retention) and **Can't be undone**
+  (Key Vault purge protection), so those get a decision rather than a reflex.
+
+The scanner stays read-only: the fix pack is text, and nothing runs it. An admin
+signs in with their own account (`az login`), runs one fix at a time, and scans
+again. Findings with no safe one-line command (most Entra ID settings, SQL
+firewall rules, RBAC) get the report's manual steps instead.
+
+```powershell
+.venv\Scripts\python.exe -m aiready fixpack snapshots6-12-08.json
+```
+
+Azure fixes use the Azure CLI. The commands follow the CLI's documented
+parameters but haven't all been run against live resources yet; the sc500-lab
+scan target is where to try them.
 
 ## The agent: proposed fixes (`agent/`)
 

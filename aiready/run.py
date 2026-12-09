@@ -21,6 +21,7 @@ from pathlib import Path
 from . import rules
 from .devices import load_devices
 from .diff import compare
+from .fixpack import write_fixpack
 from .report import render
 
 HERE = Path(__file__).resolve().parents[1]
@@ -173,12 +174,14 @@ def run_all(tenant=None, client_id=None, label=None, check_pc=True, max_age_days
         path.write_text(html, encoding="utf-8")
     summary = report_dir / "latest-summary.md"
     summary.write_text(render_summary(snapshot, findings, changes), encoding="utf-8")
+    fixes = write_fixpack(snapshot, findings, report_dir / "latest-fixpack.md")
 
     points, grade = rules.score(findings)
     log(f"Score {points}/100 ({grade}), {len(findings)} findings, {len(devices)} PCs.")
     # The console reads these two lines to open the report and offer the agent step.
     log(f"REPORT: {latest}")
     log(f"SUMMARY: {summary}")
+    log(f"FIXPACK: {fixes}")
     return snapshot, findings, latest, summary
 
 
